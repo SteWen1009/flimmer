@@ -48,6 +48,13 @@
     return null;
   }
 
+  // Nur wegen tabindex dabei: oft bloß Hüllen, Überschriften oder ganze Dialoge.
+  const PLAIN = 'a[href],button,input,select,textarea,summary,[role]:not([role=dialog]):not([role=region]):not([role=group]):not([role=presentation]):not([role=list]):not([role=main])';
+  function worthwhile(n) {
+    if (n.matches(PLAIN)) return true;
+    return getComputedStyle(n).cursor === 'pointer' && n.querySelectorAll(SELECTOR).length <= 3;
+  }
+
   // Liegt etwas anderes darüber (Dialog, Menü)? Dann ist es nicht erreichbar.
   function reachable(n, r, top) {
     const x = (Math.max(0, r.left) + Math.min(innerWidth, r.right)) / 2;
@@ -63,7 +70,7 @@
     const list = [], top = topLayer();
     for (const n of document.querySelectorAll(SELECTOR)) {
       const r = visible(n);
-      if (!r || !reachable(n, r, top)) continue;
+      if (!r || !worthwhile(n) || !reachable(n, r, top)) continue;
       // Verschachtelte Doppelgänger: Link in fast gleich großer Hülle nur einmal
       const p = list.length && list[list.length - 1];
       if (p && p.n.contains(n) && Math.abs(p.r.width - r.width) < 12 && Math.abs(p.r.height - r.height) < 12) {

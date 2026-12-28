@@ -104,8 +104,29 @@ namespace Flimmer
             await Shot(form.Bar, "04-schnellmenue");
             form.Home();
             await Task.Delay(900);
-            Check("Zurück am Startbildschirm", form.Current == null);
+            Check("Zurück am Startbildschirm", form.Current == null && form.Apps.ContainsKey("spotify"));
             Screenshot("05-zurueck-schirm");
+
+            // Echte Tasten über Windows: F2 lässt die App offen, F4 macht sie zu
+            form.Shell.PressKey("Enter");
+            await Until(() => form.Current != null, 15000);
+            await Task.Delay(800);
+            Screenshot("05b-hinweis-schirm");
+            form.Activate();
+            Native.SetForegroundWindow(form.Handle);
+            await Task.Delay(400);
+            SendKeys.SendWait("{F2}");
+            await Task.Delay(1000);
+            Check("F2 geht zur Startseite, App bleibt offen", form.Current == null && form.Apps.ContainsKey("spotify"));
+            form.Shell.PressKey("Enter");
+            await Until(() => form.Current != null, 15000);
+            await Task.Delay(800);
+            SendKeys.SendWait("{F1}");
+            await Task.Delay(800);
+            Check("F1 öffnet das Schnellmenü", form.BarOpen);
+            SendKeys.SendWait("{F4}");
+            await Task.Delay(1000);
+            Check("F4 schließt die App", form.Current == null && !form.Apps.ContainsKey("spotify"));
 
             // Alle Apps ansehen, damit auch deren Icons geladen werden
             await Eval(form.Shell, "document.querySelector('#row .tube:last-child').click()");
@@ -134,7 +155,8 @@ namespace Flimmer
                 }
                 else { v.PressKey("ArrowRight"); await Task.Delay(700); v.PressKey("ArrowDown"); await Task.Delay(900); await Shot(v, "app-" + id + "-pfeile"); }
                 var state = await Eval(v, "JSON.stringify({title:document.title,flimmer:!!window.__flimmer,nav:!!window.__flimmerNav,focus:(document.activeElement&&document.activeElement.tagName)+' '+String(document.activeElement&&(document.activeElement.getAttribute('aria-label')||document.activeElement.textContent)||'').trim().slice(0,60),ua:navigator.userAgent.slice(0,90)})");
-                Check(id, true, new { url, state, icon = Icons.Stamp(id) > 0 }, false);
+                var links = Icons.Stamp(id) > 0 ? "" : await Eval(v, "[...document.querySelectorAll('link[rel*=icon],link[rel=manifest]')].map(l=>l.rel+' '+l.sizes+' '+l.href).join(' | ')");
+                Check(id, true, new { url, state, icon = Icons.Stamp(id) > 0, links }, false);
                 if (id == "netflix" || id == "spotify")
                 {
                     const string eme = "Promise.all(['com.widevine.alpha','com.microsoft.playready','com.microsoft.playready.recommendation'].map(k=>navigator.requestMediaKeySystemAccess(k,[{initDataTypes:['cenc'],audioCapabilities:[{contentType:'audio/mp4;codecs=\"mp4a.40.2\"'}],videoCapabilities:[{contentType:'video/mp4;codecs=\"avc1.640028\"'}]}]).then(()=>k+' ja',e=>k+' nein'))).then(r=>r.join(', '))";

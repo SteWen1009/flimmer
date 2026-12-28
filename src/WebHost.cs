@@ -65,7 +65,7 @@ namespace Flimmer
                 if (e.PhysicalKeyStatus.WasKeyDown != 0)
                 {
                     // Wiederholungen einer gehaltenen Taste nicht erneut auslösen
-                    if (e.VirtualKey == Keys.F1 || e.VirtualKey == Keys.F11 || e.VirtualKey == Keys.F5) e.Handled = true;
+                    if (e.VirtualKey == Keys.F1 || e.VirtualKey == Keys.F2 || e.VirtualKey == Keys.F4 || e.VirtualKey == Keys.F5 || e.VirtualKey == Keys.F11) e.Handled = true;
                     return;
                 }
                 if (OnKey != null && OnKey(e.VirtualKey, ctrl, alt)) e.Handled = true;

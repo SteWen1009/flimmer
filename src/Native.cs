@@ -34,6 +34,6 @@ namespace Flimmer
 
     internal static class Keys
     {
-        internal const uint Escape = 0x1B, Home = 0x24, F1 = 0x70, F4 = 0x73, F5 = 0x74, F11 = 0x7A, BrowserBack = 0xA6;
+        internal const uint Escape = 0x1B, Home = 0x24, F1 = 0x70, F2 = 0x71, F4 = 0x73, F5 = 0x74, F11 = 0x7A, BrowserBack = 0xA6;
     }
 }

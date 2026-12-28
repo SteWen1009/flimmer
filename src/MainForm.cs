@@ -201,6 +201,7 @@ namespace Flimmer
                 if (rest > 0) await Task.Delay(rest);
                 if (opening != info.Id || view.Disposed) return;
                 Show(view);
+                if (info.Hint) view.ShowHint();
             }
             catch (Exception e)
             {
@@ -250,6 +251,8 @@ namespace Flimmer
             Broadcast();
         }
 
+        private void CloseCurrent() { if (current != null) CloseApp(current.Info.Id); }
+
         private void PauseMusic() { foreach (var v in apps.Values) if (v.Info.Music && v.Playing) v.Media("pause"); }
 
         private async void ClearData()
@@ -270,6 +273,8 @@ namespace Flimmer
             switch (m.Str("t"))
             {
                 case "goHome": Home(); break;
+                case "closeMe": CloseApp(v.Info.Id); break;
+                case "menu": ToggleBar(); break;
                 case "back": Back(v); break;
                 case "pad":
                     var key = m.Str("key");
@@ -340,14 +345,16 @@ namespace Flimmer
         private bool BarKey(uint key, bool ctrl, bool alt)
         {
             if (key == Keys.F1) { Later(ToggleBar); return true; }
-            if (key == Keys.Home) { Later(() => Home()); return true; }
+            if (key == Keys.Home || key == Keys.F2) { Later(() => Home()); return true; }
+            if (key == Keys.F4 && !alt) { Later(CloseCurrent); return true; }
             return Common(key, alt);
         }
 
         private bool AppKey(AppView v, uint key, bool ctrl, bool alt)
         {
             if (key == Keys.F1) { Later(ToggleBar); return true; }
-            if (key == Keys.Home && !ctrl && !alt && !v.Editing) { Later(() => Home()); return true; }
+            if (key == Keys.F2 || (key == Keys.Home && !ctrl && !alt && !v.Editing)) { Later(() => Home()); return true; }
+            if (key == Keys.F4 && !alt) { Later(CloseCurrent); return true; }
             if (key == Keys.F5) { Later(() => v.Core.Reload()); return true; }
             if (key == Keys.BrowserBack) { Later(() => Back(v)); return true; }
             return Common(key, alt);

@@ -245,6 +245,47 @@ test('Webseite: im Player gehören die Pfeile dem Player', async () => {
   assert.equal(await p.at(), 'k0-1');
 });
 
+test('Webseite: Hüllen und Texte mit tabindex werden übersprungen', async () => {
+  const p = await site();
+  await p.evaluate(() => {
+    document.querySelectorAll('.reihe')[1].tabIndex = 0;
+    const t = document.createElement('h2'); t.tabIndex = 0; t.id = 'titel'; t.textContent = 'Nur Text';
+    document.querySelectorAll('.reihe')[1].before(t);
+  });
+  await p.press('ArrowDown', 'ArrowDown');
+  assert.equal(await p.at(), 'k1-0');
+});
+
+test('Webseite: Leiste am oberen Rand für die Maus', async () => {
+  const p = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await p.addInitScript(() => { window.posts = []; window.chrome = window.chrome || {}; window.chrome.webview = { postMessage: (m) => window.posts.push(m) }; });
+  await p.addInitScript({ content: await file('src/inject/leave.js') });
+  await p.goto(pages.url + 'seite.html');
+  await p.mouse.move(640, 300);
+  await p.mouse.move(640, 2);
+  await p.waitForTimeout(500);
+  await p.mouse.click(520, 28);
+  assert.deepEqual(await p.evaluate(() => window.posts), [{ t: 'goHome' }]);
+  await p.mouse.move(640, 2);
+  await p.waitForTimeout(500);
+  await p.mouse.click(645, 28);
+  assert.deepEqual(await p.evaluate(() => window.posts.at(-1)), { t: 'closeMe' });
+  await p.mouse.move(640, 300);
+  await p.waitForTimeout(500);
+  await p.mouse.click(520, 28);
+  assert.equal(await p.evaluate(() => window.posts.length), 2);
+});
+
+test('F4 schließt am Startbildschirm eine offene App', async () => {
+  const p = await shell();
+  await p.press('F4');
+  assert.equal((await p.sent('closeApp')).length, 0);
+  await p.recv({ t: 'running', apps: [{ id: 'netflix' }] });
+  assert.match(await p.textContent('#hints'), /F4/);
+  await p.press('F4');
+  assert.deepEqual(await p.sent('closeApp'), [{ t: 'closeApp', id: 'netflix' }]);
+});
+
 test('Medien: meldet Titel und reicht Befehle weiter', async () => {
   const p = await site();
   await p.evaluate(() => {

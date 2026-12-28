@@ -32,6 +32,13 @@ function pick(i, quiet) {
   if (!quiet) play('move', i / items.length);
 }
 
+function withKey(text, key) {
+  const f = document.createDocumentFragment(), k = document.createElement('kbd');
+  k.textContent = key;
+  f.append(text, k);
+  return f;
+}
+
 function icon(d) {
   const t = document.createElement('template');
   t.innerHTML = `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
@@ -41,7 +48,7 @@ function icon(d) {
 function build() {
   const keep = items[index] && items[index].dataset.key;
   items = [];
-  const parts = [button('act', 'Startseite', () => { play('back'); send({ t: 'goHome' }); })];
+  const parts = [button('act', withKey('Startseite', 'F2'), () => { play('back'); send({ t: 'goHome' }); })];
   items[0].dataset.key = 'home';
 
   for (const run of data.apps) {
@@ -66,7 +73,7 @@ function build() {
   items[items.length - 1].dataset.key = 'reload';
   const cur = find(data.current);
   if (cur) {
-    parts.push(button('act', `${cur.name} schließen`, () => { play('off'); send({ t: 'closeApp', id: cur.id }); }));
+    parts.push(button('act', withKey(`${cur.name} schließen`, 'F4'), () => { play('off'); send({ t: 'closeApp', id: cur.id }); }));
     items[items.length - 1].dataset.key = 'close';
   }
 

@@ -16,6 +16,7 @@ const DEFAULTS = {
   pinned: DEFAULT_PINS,
   own: [],
   last: DEFAULT_PINS[0],
+  opened: 0,               // wie oft schon etwas geöffnet wurde (für den Tasten-Hinweis)
   settings: {
     sound: true, volume: 60, youtube: 'tv', arrows: true, pauseMusic: true,
     zoom: 100, fullscreen: true,
@@ -165,7 +166,7 @@ function paintHome() {
   $('#hints').className = 'keys';
   $('#hints').replaceChildren(zone !== 'row' ? '' : app === MORE
     ? keys(['Enter', 'Öffnen'])
-    : keys(['Enter', run ? 'Weiter' : 'Öffnen'], ['M', 'Optionen'], ['F1', 'Schnellmenü in Apps']));
+    : keys(['Enter', run ? 'Weiter' : 'Öffnen'], ...(run ? [['F4', 'Schließen']] : []), ['M', 'Optionen']));
 
   if (view === 'home' && !sheet && !opening) {
     const t = zone === 'row' ? $$('#row .tube')[index]
@@ -254,6 +255,7 @@ function launchInfo(app) {
     nav: web ? 'web' : app.nav || 'web',
     music: !!app.music,
     player: app.player || '',
+    hint: state.opened <= 4,
   };
 }
 
@@ -271,6 +273,7 @@ function openApp(app, from) {
   note = null;
   play('open');
   state.last = app.id;
+  state.opened = (state.opened || 0) + 1;
   save();
   const s = $('#splash');
   paint(s, app);
@@ -641,6 +644,11 @@ function key(k, repeat) {
     if (sheet || view !== 'home') {
       if (spot && spot.tagName === 'INPUT') moveSpot('down'); else if (spot) spot.click();
     } else activate();
+    return true;
+  }
+  if (k === 'F4' && !repeat && !sheet) {
+    const app = view === 'home' ? (zone === 'row' ? current() : null) : view === 'apps' && spot && find(spot.dataset.id);
+    if (app && isRunning(app.id)) { play('off'); send({ t: 'closeApp', id: app.id }); } else play('edge');
     return true;
   }
   if (k === 'Options' && !repeat && !sheet) {

@@ -281,6 +281,7 @@ body.bar { --u: 1vw; background: #0d100e; }
 #bar .tube.lit .n { color: var(--ink); }
 #bar .act { padding: calc(var(--u) * .7) calc(var(--u) * 1.1); border-radius: calc(var(--u) * .6); color: var(--dim); font-size: calc(var(--u) * 1.1); }
 #bar .act:hover { color: var(--text); }
+#bar kbd { font: inherit; margin-left: .6em; opacity: .55; }
 #bar .act.f { background: var(--text); color: #000; }
 #bar .gap { flex: 1; }
 

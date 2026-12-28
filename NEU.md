@@ -1,3 +1,3 @@
-- Erste Version: Startbildschirm, 25 Apps, eigene Apps
-- Steuerung mit Tastatur, Maus und Controller, mit Tönen
-- Schnellmenü mit F1, Musik läuft im Hintergrund weiter
+- F2 geht zur Startseite, F4 schließt die App ganz
+- Mit der Maus: an den oberen Rand fahren, dort geht es zurück
+- Pfeiltasten landen seltener auf falschen Stellen

@@ -15,10 +15,13 @@ Windows zeigt beim ersten Start eventuell „Der Computer wurde durch Windows ge
 | Pfeile, Enter | wählen, öffnen | wählen, anklicken |
 | Esc / Rücktaste | zurück | Vollbild verlassen / eine Seite zurück |
 | F1 | | Schnellmenü |
-| Pos1 | | zum Startbildschirm |
+| F2 oder Pos1 | | zum Startbildschirm, die App bleibt offen |
+| F4 | offene App schließen | App schließen und zum Startbildschirm |
 | M / Rechtsklick | Optionen | |
 | F5 | | neu laden |
 | F11 | Vollbild oder Fenster | Vollbild oder Fenster |
+
+Maus: An den oberen Rand fahren, dort erscheinen „Startseite“ und „Schließen“.
 
 Controller: Steuerkreuz oder Stick, A öffnet, B geht zurück, Menü-Taste für das Schnellmenü, Ansicht-Taste zum Startbildschirm.
 

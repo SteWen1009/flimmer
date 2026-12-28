@@ -12,11 +12,11 @@ namespace Flimmer
     internal sealed class AppInfo
     {
         internal string Id, Url, Nav, Player;
-        internal bool Music;
+        internal bool Music, Hint;
 
         internal static AppInfo From(Dictionary<string, object> d)
         {
-            var i = new AppInfo { Id = d.Str("id"), Url = d.Str("url"), Nav = d.Str("nav"), Player = d.Str("player"), Music = d.Bool("music") };
+            var i = new AppInfo { Id = d.Str("id"), Url = d.Str("url"), Nav = d.Str("nav"), Player = d.Str("player"), Music = d.Bool("music"), Hint = d.Bool("hint") };
             var ok = i.Id != "" && Uri.TryCreate(i.Url, UriKind.Absolute, out var u) && (u.Scheme == "https" || u.Scheme == "http");
             return ok ? i : null;
         }
@@ -60,6 +60,7 @@ namespace Flimmer
             if (Disposed) return;
 
             await Core.AddScriptToExecuteOnDocumentCreatedAsync(Resources.Text("inject/media.js"));
+            await Core.AddScriptToExecuteOnDocumentCreatedAsync(Resources.Text("inject/leave.js"));
             if (IsTv)
             {
                 Core.Settings.UserAgent = TvAgent;
@@ -127,6 +128,8 @@ namespace Flimmer
                 case "editing": Editing = m.Bool("on"); break;
                 case "back":
                 case "goHome":
+                case "closeMe":
+                case "menu":
                 case "sound":
                 case "pad": Command?.Invoke(m); break;
             }
@@ -171,7 +174,7 @@ namespace Flimmer
                     ClosePopup();
                     var p = new PopupPane();
                     Popup = p;
-                    await p.OpenAsync(host, () => { if (Popup == p) ClosePopup(); });
+                    await p.OpenAsync(host, () => { if (Popup == p) ClosePopup(); }, OnKey);
                     if (p.Disposed) return;
                     e.NewWindow = p.Core;
                 }
@@ -202,6 +205,12 @@ namespace Flimmer
             if (Core == null || Disposed) return;
             if (cmd != "play" && cmd != "pause" && cmd != "nexttrack" && cmd != "previoustrack") return;
             Core.ExecuteScriptAsync("window.__flimmer&&window.__flimmer.cmd('" + cmd + "')");
+        }
+
+        /// <summary>Zeigt kurz, mit welchen Tasten man die App wieder verlässt.</summary>
+        internal void ShowHint()
+        {
+            if (Core != null && !Disposed) Core.ExecuteScriptAsync("window.__flimmerLeave&&window.__flimmerLeave.hint()");
         }
 
         internal void Enter()
@@ -235,7 +244,7 @@ namespace Flimmer
         private readonly Label hint = new Label { ForeColor = Color.FromArgb(147, 155, 149), Text = "Esc schließt", TextAlign = ContentAlignment.MiddleRight };
         private readonly Panel frame = new Panel { BackColor = Color.FromArgb(27, 31, 29) };
 
-        internal async Task OpenAsync(Control parent, Action close)
+        internal async Task OpenAsync(Control parent, Action close, Func<uint, bool, bool, bool> forward)
         {
             var k = parent.DeviceDpi / 96f;
             var head = (int)(44 * k);
@@ -250,7 +259,7 @@ namespace Flimmer
             parent.Controls.Add(frame);
             OnKey = (key, ctrl, alt) =>
             {
-                if (key != Keys.Escape) return false;
+                if (key != Keys.Escape) return forward != null && forward(key, ctrl, alt);
                 parent.BeginInvoke(close);
                 return true;
             };
