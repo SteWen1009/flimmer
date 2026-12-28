@@ -1,0 +1,71 @@
+name: Update testen
+
+# Installiert die vorige Version und klickt sich per Tastatur durchs Update, wie am echten PC.
+on:
+  workflow_run:
+    workflows: [Flimmer bauen]
+    types: [completed]
+    branches: [main]
+  push:
+    branches: [main]
+    paths: ['.github/workflows/update.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: windows-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Von der vorigen auf die neueste Version
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory bilder | Out-Null
+          $tags = @(gh release list --limit 2 --json tagName --jq '.[].tagName')
+          if ($tags.Count -lt 2) { exit 0 }
+          $neu = $tags[0].TrimStart('v')
+          Start-Sleep 75   # GitHub liefert die alte Antwort bis zu 60 Sekunden aus dem Zwischenspeicher
+          gh release download $tags[1] -p Flimmer.exe -D vorher
+          Start-Process vorher\Flimmer.exe -ArgumentList "--installieren" -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\Flimmer\Flimmer.exe"
+          $vorher = (Get-Item $exe).VersionInfo.FileVersion
+          Start-Process $exe
+          Start-Sleep 30
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Bild($n) {
+            $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height
+            [Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$PWD\bilder\$n.png")
+          }
+          Bild "1-update-da"
+          [Windows.Forms.SendKeys]::SendWait("{UP}"); Start-Sleep 1
+          [Windows.Forms.SendKeys]::SendWait("{ENTER}"); Start-Sleep 1
+          Bild "2-neuigkeiten"
+          [Windows.Forms.SendKeys]::SendWait("{ENTER}"); Start-Sleep 30
+          Bild "3-nach-update"
+          $nachher = (Get-Item $exe).VersionInfo.FileVersion
+          $laeuft = @(Get-Process Flimmer -ErrorAction SilentlyContinue).Count
+          $reste = @(Get-ChildItem (Split-Path $exe)).Name -join ', '
+          "vorher $vorher, nachher $nachher, laufende Programme $laeuft, Ordner: $reste" | Tee-Object bilder\ergebnis.txt
+          Copy-Item "$env:LOCALAPPDATA\Flimmer\flimmer.log" bilder -ErrorAction SilentlyContinue
+          Get-Process Flimmer -ErrorAction SilentlyContinue | Stop-Process
+          if ($nachher -notlike "$neu*" -or $laeuft -ne 1) { throw "Update hat nicht geklappt" }
+
+      - name: Bilder ablegen
+        if: always()
+        shell: pwsh
+        run: |
+          cd bilder
+          git init -q -b updatetest
+          git config user.name "Flimmer Probelauf"
+          git config user.email "probelauf@users.noreply.github.com"
+          git add -A
+          git commit -qm "Updatetest"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" updatetest
