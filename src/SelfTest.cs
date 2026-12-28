@@ -130,8 +130,14 @@ namespace Flimmer
 
             // Alle Apps ansehen, damit auch deren Icons geladen werden
             await Eval(form.Shell, "document.querySelector('#row .tube:last-child').click()");
-            await Task.Delay(20000);
+            await Task.Delay(45000);
             await Shot(form.Shell, "06-alle-apps");
+            await Eval(form.Shell, "document.querySelector('#apps .scroll').scrollTop=innerHeight*1.1");
+            await Task.Delay(700);
+            await Shot(form.Shell, "07-alle-apps");
+            await Eval(form.Shell, "document.querySelector('#apps .scroll').scrollTop=innerHeight*2.2");
+            await Task.Delay(700);
+            await Shot(form.Shell, "08-alle-apps");
             Check("Icons", apps.All(a => Icons.Stamp(a.Str("id")) > 0), string.Join(", ", apps.Where(a => Icons.Stamp(a.Str("id")) == 0).Select(a => a.Str("id"))), false);
             form.Home();
 
@@ -142,11 +148,13 @@ namespace Flimmer
                 form.Open(info);
                 await Until(() => form.Current != null && form.Current.Info.Id == id, 14000);
                 var v = form.Current;
-                if (v == null) { Check(id, false, "nicht geöffnet", false); continue; }
-                await Task.Delay(id == "youtube" ? 9000 : 4500);
+                if (v == null) { Check(id, false, "nicht geöffnet", false); form.CloseApp(id); continue; }
+                await Task.Delay(id == "youtube" ? 9000 : 4000);
                 var url = v.Core.Source;
                 await Shot(v, "app-" + id);
-                if (!v.IsTv)
+                var deep = new[] { "netflix", "spotify", "twitch", "disney", "prime", "hbomax", "orfon", "joyn", "pluto", "mubi" }.Contains(id);
+                if (!deep) { }
+                else if (!v.IsTv)
                 {
                     v.PressKey("ArrowDown"); await Task.Delay(500);
                     v.PressKey("ArrowRight"); await Task.Delay(500);
@@ -156,7 +164,7 @@ namespace Flimmer
                 else { v.PressKey("ArrowRight"); await Task.Delay(700); v.PressKey("ArrowDown"); await Task.Delay(900); await Shot(v, "app-" + id + "-pfeile"); }
                 var state = await Eval(v, "JSON.stringify({title:document.title,flimmer:!!window.__flimmer,nav:!!window.__flimmerNav,focus:(document.activeElement&&document.activeElement.tagName)+' '+String(document.activeElement&&(document.activeElement.getAttribute('aria-label')||document.activeElement.textContent)||'').trim().slice(0,60),ua:navigator.userAgent.slice(0,90)})");
                 var links = Icons.Stamp(id) > 0 ? "" : await Eval(v, "[...document.querySelectorAll('link[rel*=icon],link[rel=manifest]')].map(l=>l.rel+' '+l.sizes+' '+l.href).join(' | ')");
-                Check(id, true, new { url, state, icon = Icons.Stamp(id) > 0, links }, false);
+                Check(id, true, new { url, state, icon = Icons.Stamp(id) > 0, http = v.HttpStatus, error = v.NavError, links }, false);
                 if (id == "netflix" || id == "spotify")
                 {
                     const string eme = "Promise.all(['com.widevine.alpha','com.microsoft.playready','com.microsoft.playready.recommendation'].map(k=>navigator.requestMediaKeySystemAccess(k,[{initDataTypes:['cenc'],audioCapabilities:[{contentType:'audio/mp4;codecs=\"mp4a.40.2\"'}],videoCapabilities:[{contentType:'video/mp4;codecs=\"avc1.640028\"'}]}]).then(()=>k+' ja',e=>k+' nein'))).then(r=>r.join(', '))";

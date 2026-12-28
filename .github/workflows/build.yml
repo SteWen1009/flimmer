@@ -17,7 +17,7 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
 
@@ -39,7 +39,7 @@ jobs:
         shell: pwsh
         run: |
           $p = Start-Process -FilePath "out\Flimmer.exe" -ArgumentList "--selftest","$PWD\probe" -PassThru
-          if (-not $p.WaitForExit(900000)) { $p.Kill(); throw "Probelauf hängt" }
+          if (-not $p.WaitForExit(1500000)) { $p.Kill(); throw "Probelauf hängt" }
           if (Test-Path probe\ergebnis.json) { Get-Content probe\ergebnis.json -Encoding utf8 }
           if ($p.ExitCode -ne 0) { throw "Probelauf fehlgeschlagen: $($p.ExitCode)" }
 

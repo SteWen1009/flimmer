@@ -37,6 +37,8 @@ namespace Flimmer
         internal string Title { get; private set; } = "";
         internal string Artist { get; private set; } = "";
         internal string Art { get; private set; } = "";
+        internal int HttpStatus { get; private set; }
+        internal string NavError { get; private set; } = "";
         internal int Volume { get; private set; } = 100;
         private DateTime lastCommand = DateTime.MinValue;
         private bool inBackground;
@@ -145,6 +147,8 @@ namespace Flimmer
 
         private void Completed(CoreWebView2NavigationCompletedEventArgs e)
         {
+            HttpStatus = e.HttpStatusCode;
+            if (!e.IsSuccess) NavError = e.WebErrorStatus.ToString();
             if (e.IsSuccess || e.HttpStatusCode >= 400) { ready.TrySetResult(true); return; }
             Log.Write(Info.Id + ": " + e.WebErrorStatus);
             string text;
