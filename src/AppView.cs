@@ -11,12 +11,12 @@ namespace Flimmer
 {
     internal sealed class AppInfo
     {
-        internal string Id, Url, Nav, Player;
+        internal string Id, Url, Nav, Player, Native;
         internal bool Music, Hint;
 
         internal static AppInfo From(Dictionary<string, object> d)
         {
-            var i = new AppInfo { Id = d.Str("id"), Url = d.Str("url"), Nav = d.Str("nav"), Player = d.Str("player"), Music = d.Bool("music"), Hint = d.Bool("hint") };
+            var i = new AppInfo { Id = d.Str("id"), Url = d.Str("url"), Nav = d.Str("nav"), Player = d.Str("player"), Native = d.Str("native"), Music = d.Bool("music"), Hint = d.Bool("hint") };
             var ok = i.Id != "" && Uri.TryCreate(i.Url, UriKind.Absolute, out var u) && (u.Scheme == "https" || u.Scheme == "http");
             return ok ? i : null;
         }

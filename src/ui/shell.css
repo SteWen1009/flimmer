@@ -163,7 +163,7 @@ body[data-view='add'] #add { visibility: visible; opacity: 1; transition-delay: 
 /* Das Flimmern beim Einschalten */
 @keyframes warm { 0% { opacity: .12 } 22% { opacity: .7 } 38% { opacity: .38 } 62% { opacity: .95 } 78% { opacity: .8 } 100% { opacity: 1 } }
 
-#note { position: absolute; left: var(--pad); top: calc(50% + var(--u) * 12.4); color: var(--dim); transform: translateX(var(--nx, 0)); transition: transform .34s var(--ease); min-height: 1.4em; }
+#note { max-width: calc(100vw - var(--pad) * 2 - var(--nx, 0px)); position: absolute; left: var(--pad); top: calc(50% + var(--u) * 12.4); color: var(--dim); transform: translateX(var(--nx, 0)); transition: transform .34s var(--ease); min-height: 1.4em; }
 
 #note .close { margin-left: calc(var(--u) * 1); padding: calc(var(--u) * .4) calc(var(--u) * .9); border-radius: calc(var(--u) * .6); background: #ffffff1a; color: var(--text); }
 #note .close kbd { font: inherit; color: var(--dim); margin-left: .6em; }

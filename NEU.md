@@ -1,2 +1,3 @@
-- YouTube öffnet immer als normale Webseite, mit eigenem Lautstärkeregler
-- Leiste am oberen Rand bleibt einzeilig
+- 39 neue Dienste, zum Beispiel WOW, Canal+, MUBI, MagentaTV, Pluto TV, Netzkino, 3sat, Zattoo, F1 TV, TikTok, Amazon Music und radio.at
+- Apple TV startet jetzt Apples Windows-App, damit auch gekaufte Filme laufen
+- „Alle Apps“ ist in neue Bereiche sortiert

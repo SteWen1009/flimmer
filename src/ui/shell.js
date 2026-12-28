@@ -18,7 +18,7 @@ const DEFAULTS = {
   last: DEFAULT_PINS[0],
   opened: 0,               // wie oft schon etwas geöffnet wurde (für den Tasten-Hinweis)
   settings: {
-    sound: true, volume: 60, youtubeView: 'web', arrows: true, pauseMusic: true,
+    sound: true, volume: 60, youtubeView: 'web', appleTv: 'app', arrows: true, pauseMusic: true,
     zoom: 100, fullscreen: true,
   },
 };
@@ -260,6 +260,7 @@ function launchInfo(app) {
     url: web ? app.webUrl : app.url,
     nav: web ? 'web' : app.nav || 'web',
     music: !!app.music,
+    native: app.native && state.settings.appleTv !== 'web' ? app.native : '',
     player: app.player || '',
     hint: state.opened <= 4,
   };
@@ -312,7 +313,7 @@ function closeSplash(id) {
   a.onfinish = () => { s.className = ''; $('h1', s).style.opacity = $('.mark', s).style.opacity = ''; a.cancel(); };
 }
 
-function backHome(id, message) {
+function backHome(id, message, silent) {
   opening = null;
   note = message ? (id && find(id) ? `${find(id).name} ${message}` : message) : null;
   if (view !== 'home') show('home', true);
@@ -321,7 +322,7 @@ function backHome(id, message) {
   zone = 'row';
   paintHome();
   requestAnimationFrame(() => closeSplash(id));
-  play(message ? 'edge' : 'back');
+  if (!silent) play(message ? 'edge' : 'back');
 }
 
 // Alle Apps, Einstellungen, Neue App -------------------------------------------
@@ -454,6 +455,7 @@ function buildSettings() {
     toggle('Pfeiltasten in Apps', 'Netflix, Twitch und andere Webseiten mit den Pfeiltasten bedienen', 'arrows'),
     el('h2', {}, 'Wiedergabe'),
     choice('YouTube', 'Normale Webseite, oder die Fernseh-Ansicht wie auf der Konsole (nur fürs Breitbild)', 'youtubeView', [['web', 'Webseite'], ['tv', 'Fernseh-Ansicht']]),
+    choice('Apple TV', 'Windows-App von Apple: auch gekaufte und geliehene Filme. Webseite: nur mit Abo', 'appleTv', [['app', 'Windows-App'], ['web', 'Webseite']]),
     toggle('Musik pausieren, wenn ein Video läuft', '', 'pauseMusic'),
     choice('Größe in Apps', 'Größer ist angenehmer, wenn du weiter weg sitzt', 'zoom', [[100, '100 %'], [110, '110 %'], [125, '125 %'], [150, '150 %']]),
     el('h2', {}, 'Fenster'),
@@ -749,7 +751,7 @@ onMessage((m) => {
     paintPlayer();
     if (view === 'home') paintHome();
   }
-  if (m.t === 'home') backHome(m.id, m.message);
+  if (m.t === 'home') backHome(m.id, m.message, m.silent);
   if (m.t === 'shown') opening = null;
   if (m.t === 'icon') {
     if (m.own) ownLogo.add(m.id); else ownLogo.delete(m.id);

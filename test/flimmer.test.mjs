@@ -121,6 +121,33 @@ test('YouTube öffnet immer als Webseite, auch mit alten Einstellungen', async (
   }
 });
 
+test('Apple TV startet die Windows-App, auf Wunsch die Webseite', async () => {
+  const p = await shell({ v: 1, pinned: ['appletv'], last: 'appletv' });
+  await p.press('Enter');
+  assert.equal((await p.sent('open'))[0].app.native, 'AppleInc.AppleTVWin_');
+  await p.recv({ t: 'home', id: 'appletv', message: 'ist noch nicht installiert.' });
+  assert.equal(await p.textContent('#note'), 'Apple TV ist noch nicht installiert.');
+  const q = await shell({ v: 1, pinned: ['appletv'], last: 'appletv', settings: { appleTv: 'web' } });
+  await q.press('Enter');
+  assert.equal((await q.sent('open'))[0].app.native, '');
+});
+
+test('Katalog: Kennungen eindeutig, Adressen gültig, Schrift lesbar', async () => {
+  const { CATALOG, CATEGORIES, DEFAULT_PINS } = await import('../src/ui/catalog.js');
+  const ids = CATALOG.map((a) => a.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const p of DEFAULT_PINS) assert.ok(ids.includes(p));
+  const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  for (const a of CATALOG) {
+    assert.ok(CATEGORIES.some((c) => c.id === a.cat), a.id);
+    assert.equal(new URL(a.url).protocol, 'https:');
+    // Der Name steht unten links, ungefähr in der Mitte des Farbverlaufs
+    const bg = (lum(a.light) + lum(a.deep)) / 2, ink = lum(a.ink || '#ffffff');
+    const k = (Math.max(bg, ink) + 0.05) / (Math.min(bg, ink) + 0.05);
+    assert.ok(k > 3, `${a.id}: Kontrast ${k.toFixed(2)}`);
+  }
+});
+
 test('Jede Fensterform: nichts ragt hinaus, Schrift bleibt lesbar', async () => {
   for (const [width, height] of [[380, 420], [640, 900], [700, 1400], [1280, 1400], [900, 900], [1280, 500], [2560, 1440], [3440, 1440]]) {
     const p = await shell(null, { version: '1.0.0' }, { width, height });

@@ -128,6 +128,26 @@ namespace Flimmer
             await Task.Delay(1000);
             Check("F4 schließt die App", form.Current == null && !form.Apps.ContainsKey("spotify"));
 
+            // Eigenständige Windows-App (Apple TV gibt es auf dem Testrechner nicht, der Editor tut es auch)
+            Check("Suche nach Store-Apps", ExternalApp.Find("AppleInc.AppleTVWin_") == null && ExternalApp.Find("Microsoft.") != null, ExternalApp.Find("Microsoft."), false);
+            var editor = new AppInfo { Id = "appletv", Url = "https://tv.apple.com/", Nav = "web", Player = "", Native = "x" };
+            form.OpenExternal(editor, () => System.Diagnostics.Process.Start("notepad.exe").Id);
+            await Until(() => form.External != null && form.External.InFront, 20000);
+            await Task.Delay(900);
+            Check("Windows-App liegt vorne", form.External != null && form.External.InFront);
+            Screenshot("05c-windows-app-schirm");
+            SendKeys.SendWait("{F2}");
+            await Task.Delay(1000);
+            Check("F2 holt Flimmer zurück, App bleibt offen", form.External != null && !form.External.InFront && Form.ActiveForm == form);
+            Screenshot("05d-zurueck-schirm");
+            form.OpenExternal(editor);
+            await Task.Delay(1000);
+            Check("Nochmal öffnen holt sie nach vorne", form.External != null && form.External.InFront);
+            SendKeys.SendWait("{F4}");
+            await Until(() => form.External == null, 5000);
+            await Task.Delay(500);
+            Check("F4 schließt die Windows-App", form.External == null && Form.ActiveForm == form);
+
             // Alle Apps ansehen, damit auch deren Icons geladen werden
             await Eval(form.Shell, "document.querySelector('#row .tube:last-child').click()");
             await Task.Delay(45000);

@@ -1,6 +1,6 @@
 # Flimmer
 
-Ein Startbildschirm für Windows, bedient wie Apple TV oder PlayStation: Netflix, YouTube, Spotify, Twitch und über 20 weitere Dienste in einer App.
+Ein Startbildschirm für Windows, bedient wie Apple TV oder PlayStation: Netflix, YouTube, Spotify, Twitch und rund 60 weitere Dienste in einer App.
 
 ## Installieren
 

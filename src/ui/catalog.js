@@ -5,6 +5,7 @@
 //   music         läuft weiter, wenn man die App verlässt
 //   nav           'web'  Flimmer steuert die Seite per Pfeiltasten
 //                 'tv'   die Seite hat eine eigene Fernseh-Bedienung
+//   native        Kennung der Windows-App, die stattdessen gestartet wird
 //   player        Adressen, auf denen die Pfeiltasten dem Videoplayer gehören
 
 export const CATEGORIES = [
@@ -26,11 +27,10 @@ export const CATALOG = [
   { id: 'disney', name: 'Disney+', cat: 'video', url: 'https://www.disneyplus.com/', light: '#2a8fa8', deep: '#04263f', player: '/play/' },
   { id: 'prime', name: 'Prime Video', cat: 'video', url: 'https://www.primevideo.com/', light: '#2f8df5', deep: '#052a5e' },
   { id: 'hbomax', name: 'HBO Max', cat: 'video', url: 'https://play.hbomax.com/', light: '#8f7ce8', deep: '#1c1240', player: '/video/watch/' },
-  { id: 'appletv', name: 'Apple TV', cat: 'video', url: 'https://tv.apple.com/', light: '#e9ecee', deep: '#7d868c', ink: '#0b0d0e' },
+  { id: 'appletv', name: 'Apple TV', cat: 'video', url: 'https://tv.apple.com/', native: 'AppleInc.AppleTVWin_', light: '#e9ecee', deep: '#7d868c', ink: '#0b0d0e' },
   { id: 'paramount', name: 'Paramount+', cat: 'video', url: 'https://www.paramountplus.com/', light: '#3f6bff', deep: '#0a1a63' },
   { id: 'rtl', name: 'RTL+', cat: 'video', url: 'https://plus.rtl.de/', light: '#e8456b', deep: '#3f1064' },
-  { id: 'skyx', name: 'Sky X', cat: 'video', url: 'https://www.skyx.at/', light: '#4f7dff', deep: '#141a5c' },
-  { id: 'skygo', name: 'Sky Go', cat: 'video', url: 'https://skygo.sky.at/', light: '#38a3e8', deep: '#0a2c5a' },
+  { id: 'wow', name: 'WOW', cat: 'video', url: 'https://www.wowtv.de/', light: '#4f7dff', deep: '#141a5c' },
   { id: 'canal', name: 'Canal+', cat: 'video', url: 'https://www.canalplus.com/at/', light: '#dfe3e5', deep: '#6d7679', ink: '#0a0c0d' },
   { id: 'discovery', name: 'discovery+', cat: 'video', url: 'https://www.discoveryplus.com/', light: '#3f7bff', deep: '#0b1f66' },
   { id: 'magenta', name: 'MagentaTV', cat: 'video', url: 'https://tv.magenta.at/', light: '#f0389a', deep: '#6e0845' },
@@ -64,14 +64,12 @@ export const CATALOG = [
   { id: 'dreisat', name: '3sat', cat: 'tv', url: 'https://www.3sat.de/', light: '#e2604a', deep: '#54130b' },
   { id: 'kika', name: 'KiKA', cat: 'tv', url: 'https://www.kika.de/', light: '#4fc3f0', deep: '#0a4a6b', ink: '#02131b' },
   { id: 'zattoo', name: 'Zattoo', cat: 'tv', url: 'https://zattoo.com/', light: '#ff8640', deep: '#7d2c00', ink: '#1c0900' },
-  { id: 'simpli', name: 'simpliTV', cat: 'tv', url: 'https://www.simplitv.at/', light: '#e24c62', deep: '#4f0a22' },
+  { id: 'simpli', name: 'simpli', cat: 'tv', url: 'https://www.simpli.at/', light: '#e24c62', deep: '#4f0a22' },
   { id: 'srf', name: 'Play SRF', cat: 'tv', url: 'https://www.srf.ch/play/tv', light: '#d8404a', deep: '#4a0812' },
-  { id: 'puls24', name: 'PULS 24', cat: 'tv', url: 'https://www.puls24.at/', light: '#f0503f', deep: '#5b0d0d' },
 
   { id: 'dazn', name: 'DAZN', cat: 'sport', url: 'https://www.dazn.com/', light: '#eef25a', deep: '#8c8f14', ink: '#141500' },
   { id: 'redbull', name: 'Red Bull TV', cat: 'sport', url: 'https://www.redbull.com/at-de/discover', light: '#4a6be0', deep: '#0c1a55' },
   { id: 'f1tv', name: 'F1 TV', cat: 'sport', url: 'https://f1tv.formula1.com/', light: '#ff4438', deep: '#6b0a05' },
-  { id: 'fifa', name: 'FIFA+', cat: 'sport', url: 'https://www.plus.fifa.com/', light: '#4b8df0', deep: '#0a2a6b' },
   { id: 'laola1', name: 'LAOLA1', cat: 'sport', url: 'https://www.laola1.at/', light: '#e5483f', deep: '#560c0c' },
 
   { id: 'youtube', name: 'YouTube', cat: 'live', url: YT_TV_URL, webUrl: 'https://www.youtube.com/', light: '#ff5a47', deep: '#a3110b', nav: 'tv', player: '/watch' },
@@ -79,7 +77,6 @@ export const CATALOG = [
   { id: 'kick', name: 'Kick', cat: 'live', url: 'https://kick.com/', light: '#6df24a', deep: '#1c6b10', ink: '#051503' },
   { id: 'tiktok', name: 'TikTok', cat: 'live', url: 'https://www.tiktok.com/', light: '#4fe3e0', deep: '#7a1038', ink: '#041414' },
   { id: 'vimeo', name: 'Vimeo', cat: 'live', url: 'https://vimeo.com/watch', light: '#3cc3f2', deep: '#08506e', ink: '#02141b' },
-  { id: 'dailymotion', name: 'Dailymotion', cat: 'live', url: 'https://www.dailymotion.com/', light: '#5a7dff', deep: '#111f6b' },
 
   { id: 'spotify', name: 'Spotify', cat: 'music', url: 'https://open.spotify.com/', light: '#35dd72', deep: '#0b6b32', ink: '#021407', music: true },
   { id: 'ytmusic', name: 'YouTube Music', cat: 'music', url: 'https://music.youtube.com/', light: '#f2453d', deep: '#5e0808', music: true },
@@ -90,7 +87,6 @@ export const CATALOG = [
   { id: 'amazonmusic', name: 'Amazon Music', cat: 'music', url: 'https://music.amazon.de/', light: '#3fd0e6', deep: '#0a4f6b', ink: '#02151a', music: true },
   { id: 'qobuz', name: 'Qobuz', cat: 'music', url: 'https://play.qobuz.com/', light: '#7fa6d6', deep: '#1c2f4d', music: true },
   { id: 'bandcamp', name: 'Bandcamp', cat: 'music', url: 'https://bandcamp.com/', light: '#4aa8b8', deep: '#0c4450', music: true },
-  { id: 'mixcloud', name: 'Mixcloud', cat: 'music', url: 'https://www.mixcloud.com/', light: '#6d6cff', deep: '#1d1a73', music: true },
 
   { id: 'orfsound', name: 'ORF Sound', cat: 'audio', url: 'https://sound.orf.at/', light: '#5f9fd8', deep: '#0f2f52', music: true },
   { id: 'radioat', name: 'radio.at', cat: 'audio', url: 'https://www.radio.at/', light: '#5fd06a', deep: '#125a22', ink: '#03140a', music: true },
