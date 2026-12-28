@@ -1,0 +1,3 @@
+- Erste Version: Startbildschirm, 25 Apps, eigene Apps
+- Steuerung mit Tastatur, Maus und Controller, mit Tönen
+- Schnellmenü mit F1, Musik läuft im Hintergrund weiter

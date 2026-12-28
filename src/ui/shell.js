@@ -1,0 +1,765 @@
+import { CATALOG, CATEGORIES, DEFAULT_PINS, OWN_COLORS } from './catalog.js';
+import { send, onMessage } from './host.js';
+import { play, configureSound } from './sound.js';
+import { ARROWS, nearest, throttle } from './focus.js';
+import { startPad } from './pad.js';
+import { loadLogo, putLogo } from './logo.js';
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const body = document.body;
+
+// Zustand --------------------------------------------------------------
+
+const DEFAULTS = {
+  v: 1,
+  pinned: DEFAULT_PINS,
+  own: [],
+  last: DEFAULT_PINS[0],
+  settings: {
+    sound: true, volume: 60, youtube: 'tv', arrows: true, pauseMusic: true,
+    zoom: 100, fullscreen: true,
+  },
+};
+let state = structuredClone(DEFAULTS);
+let env = { version: '', screens: 1, autostart: false, fullscreen: true };
+let running = [];          // [{ id, playing, title, artist, art }]
+let view = 'home';
+let zone = 'row';          // row | top | player
+let index = 0;
+let topIndex = 0;
+let ctlIndex = 1;
+let sheet = null;
+let opening = null;
+let note = null;
+let update = null;         // { version, notes, state }
+const logos = new Map();   // id -> aufbereitetes Icon
+const ownLogo = new Set();
+
+// Icons der sichtbaren Apps beim Programm anfordern
+const asked = new Set();
+function askIcons(list) {
+  const fresh = list.filter((a) => a && !a.id.startsWith('+') && !asked.has(a.id));
+  fresh.forEach((a) => asked.add(a.id));
+  if (fresh.length) send({ t: 'icons', apps: fresh.map((a) => ({ id: a.id, url: a.webUrl || a.url })) });
+}
+
+const save = () => send({ t: 'save', state });
+
+function load(saved) {
+  if (saved && saved.v === 1) {
+    state = { ...structuredClone(DEFAULTS), ...saved, settings: { ...DEFAULTS.settings, ...saved.settings } };
+  }
+  state.own = (state.own || []).filter((a) => a && a.id && a.name && /^https?:/.test(a.url));
+  state.pinned = (state.pinned || []).filter((id) => find(id));
+}
+
+const all = () => [...CATALOG, ...state.own.map((a) => ({ ...a, cat: 'own', own: true }))];
+const find = (id) => all().find((a) => a.id === id);
+const isRunning = (id) => running.some((r) => r.id === id);
+
+const MORE = { id: '+more', name: 'Alle Apps', light: '#aab4ae', deep: '#3a423e', ink: '#070908' };
+const rowApps = () => [...state.pinned.map(find), MORE];
+
+// Bausteine --------------------------------------------------------------
+
+function el(tag, props = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') n.className = v;
+    else if (k === 'on') for (const [e, f] of Object.entries(v)) n.addEventListener(e, f);
+    else if (k in n && k !== 'list') n[k] = v;
+    else n.setAttribute(k, v);
+  }
+  n.append(...kids.filter((x) => x != null));
+  return n;
+}
+
+function paint(node, app) {
+  node.style.setProperty('--c1', app.light);
+  node.style.setProperty('--c2', app.deep);
+  node.style.setProperty('--ink', app.ink || '#fff');
+}
+
+function tube(app) {
+  const n = el('button', { class: 'tube', 'data-id': app.id, tabIndex: -1 },
+    el('span', { class: 'n' }, app.name), el('i', { class: 'led' }));
+  paint(n, app);
+  // Lange Namen etwas kleiner, damit sie auf den großen Bildschirm passen
+  n.style.setProperty('--fit', Math.min(1, 9.4 / app.name.length).toFixed(3));
+  n.classList.toggle('runs', isRunning(app.id));
+  putLogo(n, logos.get(app.id));
+  return n;
+}
+
+function keys(...pairs) {
+  const f = document.createDocumentFragment();
+  for (const [k, v] of pairs) f.append(el('kbd', {}, k), v);
+  return f;
+}
+
+// Startbildschirm ---------------------------------------------------------
+
+const U = () => Math.min(innerWidth / 100, innerHeight * 1.7778 / 100);
+
+function buildRow() {
+  const row = $('#row');
+  row.replaceChildren(...rowApps().map((app, i) => {
+    const n = tube(app);
+    n.setAttribute('role', 'listitem');
+    n.addEventListener('click', () => { goZone('row', i, true); activate(); });
+    n.addEventListener('contextmenu', () => { goZone('row', i, true); options(); });
+    return n;
+  }));
+  index = Math.min(index, rowApps().length - 1);
+}
+
+function layoutRow() {
+  const u = U(), pad = 5 * u, small = 15.4 * u, big = 34 * u, gap = 1.3 * u;
+  const n = rowApps().length;
+  const total = big + (n - 1) * (small + gap);
+  const left = index * (small + gap);
+  let x = pad;
+  const free = innerWidth - 2 * pad;
+  if (total > free) {
+    x = pad - (left + big / 2 - free / 2);
+    x = Math.min(pad, Math.max(pad + free - total, x));
+  }
+  $('#row').style.setProperty('--x', `${x}px`);
+  $('#note').style.setProperty('--nx', `${x + left - pad}px`);
+  const cx = `${x + left + big / 2}px`;
+  for (const l of $$('.light')) { l.style.setProperty('--lx', cx); l.style.setProperty('--ly', '50vh'); }
+}
+
+let lamp = 0;
+let lampColor = '';
+function light(color) {
+  if (color === lampColor) return;
+  lampColor = color;
+  const lights = $$('.light');
+  lights[lamp].classList.remove('on');
+  lamp = 1 - lamp;
+  lights[lamp].style.setProperty('--light', color);
+  lights[lamp].classList.add('on');
+}
+
+const topButtons = () => $$('#top button:not([hidden])');
+
+function current() { return rowApps()[index]; }
+
+function paintHome() {
+  body.dataset.zone = zone;
+  $$('#row .tube').forEach((n, i) => {
+    n.classList.toggle('big', i === index);
+    const lit = i === index && zone === 'row';
+    if (n.classList.contains('lit') !== lit) n.classList.toggle('lit', lit);
+  });
+  topButtons().forEach((n, i) => n.classList.toggle('f', zone === 'top' && i === topIndex));
+  $$('#player .ctl button').forEach((n, i) => n.classList.toggle('f', zone === 'player' && i === ctlIndex));
+  layoutRow();
+  light(current().light);
+
+  const app = current();
+  const run = running.find((r) => r.id === app.id);
+  $('#note').textContent = note || (run ? (run.playing ? 'Spielt gerade' : 'Noch offen') : '');
+  $('#hints').className = 'keys';
+  $('#hints').replaceChildren(zone !== 'row' ? '' : app === MORE
+    ? keys(['Enter', 'Öffnen'])
+    : keys(['Enter', run ? 'Weiter' : 'Öffnen'], ['M', 'Optionen'], ['F1', 'Schnellmenü in Apps']));
+
+  if (view === 'home' && !sheet && !opening) {
+    const t = zone === 'row' ? $$('#row .tube')[index]
+      : zone === 'top' ? topButtons()[topIndex] : $$('#player .ctl button')[ctlIndex];
+    t && t.focus({ preventScroll: true });
+  }
+}
+
+const nowPlaying = () => {
+  const withTitle = running.filter((r) => r.title && find(r.id) && find(r.id).music);
+  return withTitle.find((r) => r.playing) || withTitle[0] || null;
+};
+
+function paintPlayer() {
+  const now = nowPlaying();
+  const p = $('#player');
+  p.hidden = !now;
+  if (!now) { if (zone === 'player') zone = 'row'; return; }
+  $('b', p).textContent = now.title;
+  $('span', p).textContent = now.artist || find(now.id).name;
+  $('.art', p).style.backgroundImage = /^https:\/\/[^"\\)]+$/.test(now.art || '') ? `url("${now.art}")` : '';
+  p.classList.toggle('playing', !!now.playing);
+}
+
+function goZone(z, i, quiet) {
+  note = null;
+  const before = `${zone}${index}${topIndex}${ctlIndex}`;
+  zone = z;
+  if (z === 'row') index = i;
+  if (z === 'top') topIndex = i;
+  if (z === 'player') ctlIndex = i;
+  if (!quiet && before !== `${zone}${index}${topIndex}${ctlIndex}`) {
+    play('move', z === 'row' ? i / Math.max(1, rowApps().length - 1) : z === 'top' ? 0.9 : 0.1);
+  }
+  paintHome();
+}
+
+function moveHome(dir) {
+  const last = rowApps().length - 1;
+  if (zone === 'row') {
+    if (dir === 'left') return index > 0 ? goZone('row', index - 1) : play('edge');
+    if (dir === 'right') return index < last ? goZone('row', index + 1) : play('edge');
+    if (dir === 'up') return goZone('top', topIndex);
+    return $('#player').hidden ? play('edge') : goZone('player', 1);
+  }
+  if (zone === 'top') {
+    if (dir === 'left') return topIndex > 0 ? goZone('top', topIndex - 1) : play('edge');
+    if (dir === 'right') return topIndex < topButtons().length - 1 ? goZone('top', topIndex + 1) : play('edge');
+    return dir === 'down' ? goZone('row', index) : play('edge');
+  }
+  if (dir === 'left') return ctlIndex > 0 ? goZone('player', ctlIndex - 1) : play('edge');
+  if (dir === 'right') return ctlIndex < 2 ? goZone('player', ctlIndex + 1) : play('edge');
+  return dir === 'up' ? goZone('row', index) : play('edge');
+}
+
+function activate() {
+  if (zone === 'top') return act(topButtons()[topIndex].dataset.act);
+  if (zone === 'player') return media($$('#player .ctl button')[ctlIndex].dataset.media);
+  const app = current();
+  if (app === MORE) return show('apps');
+  openApp(app, $$('#row .tube')[index]);
+}
+
+function act(name) {
+  if (name === 'settings') show('settings');
+  if (name === 'quit') send({ t: 'quit' });
+  if (name === 'update') askUpdate();
+}
+
+function media(cmd) {
+  const now = nowPlaying();
+  if (!now) return;
+  const c = cmd === 'toggle' ? (now.playing ? 'pause' : 'play') : cmd;
+  play(c === 'pause' ? 'off' : 'on');
+  send({ t: 'media', id: now.id, cmd: c });
+}
+
+// Öffnen und Zurückkommen ----------------------------------------------------
+
+function launchInfo(app) {
+  const s = state.settings;
+  const web = app.id === 'youtube' && s.youtube === 'web';
+  return {
+    id: app.id,
+    url: web ? app.webUrl : app.url,
+    nav: web ? 'web' : app.nav || 'web',
+    music: !!app.music,
+    player: app.player || '',
+  };
+}
+
+function clipFor(node) {
+  const r = node.getBoundingClientRect();
+  return `inset(${r.top}px ${innerWidth - r.right}px ${innerHeight - r.bottom}px ${r.left}px round ${1.6 * U()}px)`;
+}
+
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let slowTimer = 0;
+
+function openApp(app, from) {
+  if (opening) return;
+  opening = app.id;
+  note = null;
+  play('open');
+  state.last = app.id;
+  save();
+  const s = $('#splash');
+  paint(s, app);
+  $('h1', s).textContent = app.name;
+  $('p', s).textContent = '';
+  putLogo($('.mark', s), logos.get(app.id));
+  s.className = 'on';
+  s.animate([{ clipPath: clipFor(from) }, { clipPath: 'inset(0 round 0)' }],
+    { duration: calm ? 1 : 360, easing: 'cubic-bezier(.3,.7,.1,1)' });
+  for (const n of [$('h1', s), $('.mark', s)]) n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: calm ? 1 : 300, delay: calm ? 0 : 60, fill: 'backwards' });
+  if (!isRunning(app.id)) requestAnimationFrame(() => s.classList.add('wait'));
+  clearTimeout(slowTimer);
+  slowTimer = setTimeout(() => {
+    $('p', s).textContent = 'Lädt noch. Mit Esc kommst du zurück.';
+    s.classList.add('slow');
+  }, 3500);
+  send({ t: 'open', app: launchInfo(app) });
+}
+
+function closeSplash(id) {
+  clearTimeout(slowTimer);
+  const s = $('#splash');
+  if (!s.classList.contains('on')) return;
+  const target = view === 'home' && $(`#row .tube[data-id="${CSS.escape(id || '')}"]`);
+  s.classList.remove('wait', 'slow');
+  if (!target || calm) { s.className = ''; return; }
+  $('h1', s).style.opacity = $('.mark', s).style.opacity = 0;
+  const a = s.animate([{ clipPath: 'inset(0 round 0)' }, { clipPath: clipFor(target) }],
+    { duration: 300, easing: 'cubic-bezier(.3,.7,.1,1)', fill: 'forwards' });
+  a.onfinish = () => { s.className = ''; $('h1', s).style.opacity = $('.mark', s).style.opacity = ''; a.cancel(); };
+}
+
+function backHome(id, message) {
+  opening = null;
+  note = message ? (id && find(id) ? `${find(id).name} ${message}` : message) : null;
+  if (view !== 'home') show('home', true);
+  const i = rowApps().findIndex((a) => a.id === id);
+  if (i >= 0) index = i;
+  zone = 'row';
+  paintHome();
+  requestAnimationFrame(() => closeSplash(id));
+  play(message ? 'edge' : 'back');
+}
+
+// Alle Apps, Einstellungen, Neue App -------------------------------------------
+
+let spot = null;            // gewähltes Element in Listenansichten und im Seitenmenü
+const layer = () => (sheet ? $('#sheet') : $(`#${view}`));
+const spots = () => $$('[data-f]', layer());
+
+function pick(node, quiet) {
+  if (!node) return;
+  spots().forEach((n) => n.classList.remove('f', 'lit'));
+  spot = node;
+  node.classList.add(node.dataset.f === 'tube' ? 'lit' : 'f');
+  node.focus({ preventScroll: true });
+  const sc = node.closest('.scroll');
+  if (sc) {
+    const r = node.getBoundingClientRect();
+    const first = spots()[0] === node;
+    const over = r.bottom - innerHeight * 0.78, under = innerHeight * 0.22 - r.top;
+    if (first) sc.scrollTop = 0;
+    else if (over > 0) sc.scrollTop += over;
+    else if (under > 0) sc.scrollTop -= under;
+  }
+  if (node.dataset.color) light(node.dataset.color);
+  if (!quiet) play('move', node.getBoundingClientRect().left / innerWidth);
+}
+
+function moveSpot(dir) {
+  const row = spot && spot._row;
+  if (row && row.step && (dir === 'left' || dir === 'right')) return row.step(dir === 'right' ? 1 : -1);
+  const next = spot && nearest(spot, spots(), dir);
+  if (next) pick(next); else play('edge');
+}
+
+function show(name, quiet) {
+  view = name;
+  body.dataset.view = name;
+  spot = null;
+  if (name === 'home') {
+    buildRow();
+    paintPlayer();
+    paintHome();
+    if (!quiet) play('back');
+    return;
+  }
+  ({ apps: buildApps, settings: buildSettings, add: buildAdd })[name]();
+  pick(spots()[0], true);
+  if (!quiet) play('sheet');
+}
+
+function buildApps(focusId) {
+  const parts = [el('h1', {}, 'Alle Apps')];
+  for (const c of CATEGORIES) {
+    const list = all().filter((a) => a.cat === c.id);
+    const grid = el('div', { class: 'grid' }, ...list.map((app) => {
+      const n = tube(app);
+      n.dataset.f = 'tube';
+      n.dataset.color = app.light;
+      n.classList.toggle('pinned', state.pinned.includes(app.id));
+      n.addEventListener('click', () => { pick(n, true); options(app); });
+      n.addEventListener('contextmenu', () => { pick(n, true); options(app); });
+      return n;
+    }));
+    if (c.id === 'own') {
+      const add = tube({ id: '+add', name: 'App hinzufügen', light: MORE.light, deep: MORE.deep, ink: MORE.ink });
+      add.dataset.f = 'tube';
+      add.dataset.color = MORE.light;
+      add.addEventListener('click', () => show('add'));
+      grid.append(add);
+    }
+    parts.push(el('h2', {}, c.name), grid);
+  }
+  $('#apps').replaceChildren(el('div', { class: 'scroll' }, ...parts),
+    el('p', { class: 'foot keys' }, 'Hell geschrieben: liegt auf dem Startbildschirm', keys(['Esc', 'Zurück'])));
+  askIcons(all());
+  if (focusId) pick($(`#apps [data-id="${CSS.escape(focusId)}"]`) || spots()[0], true);
+}
+
+function option({ title, text, value, run, step }) {
+  const val = el('span', { class: 'val' });
+  const n = el('button', { class: 'opt', tabIndex: -1, 'data-f': 'row' },
+    el('span', {}, el('b', {}, title), text ? el('small', {}, text) : null), val);
+  const refresh = () => {
+    const v = value ? value() : '';
+    val.textContent = v === true ? 'An' : v === false ? 'Aus' : v;
+    val.classList.toggle('yes', v === true);
+  };
+  refresh();
+  n._refresh = refresh;
+  n._row = { step: step && ((d) => { step(d); refresh(); }) };
+  n.addEventListener('click', () => { pick(n, true); run(); refresh(); });
+  return n;
+}
+
+let checking = false;
+let updateRow = null;
+
+function buildSettings() {
+  const s = state.settings;
+  const toggle = (title, text, key, after) => option({
+    title, text, value: () => s[key],
+    run: () => { s[key] = !s[key]; if (after) after(); play(s[key] ? 'on' : 'off'); save(); },
+  });
+  const choice = (title, text, key, list) => {
+    const step = (d) => {
+      const i = list.findIndex(([v]) => v === s[key]);
+      const j = i + d;
+      if (j < 0 || j >= list.length) return play('edge');
+      s[key] = list[j][0]; play('move', j / list.length); save();
+    };
+    return option({
+      title, text, step, value: () => (list.find(([v]) => v === s[key]) || list[0])[1],
+      run: () => {
+        const i = list.findIndex(([v]) => v === s[key]);
+        s[key] = list[(i + 1) % list.length][0]; play('on'); save();
+      },
+    });
+  };
+  const sound = () => configureSound(s.sound, s.volume);
+  const vol = (d) => {
+    const v = Math.max(10, Math.min(100, s.volume + d * 10));
+    if (v === s.volume) return play('edge');
+    s.volume = v; sound(); play('move', v / 100); save();
+  };
+
+  const rows = [
+    el('h2', {}, 'Bedienung'),
+    toggle('Navigationstöne', '', 'sound', sound),
+    option({ title: 'Lautstärke der Töne', value: () => `${s.volume} %`, step: vol, run: () => vol(s.volume >= 100 ? -9 : 1) }),
+    toggle('Pfeiltasten in Apps', 'Netflix, Twitch und andere Webseiten mit den Pfeiltasten bedienen', 'arrows'),
+    el('h2', {}, 'Wiedergabe'),
+    choice('YouTube', 'Fernseh-Ansicht wie auf Konsole und Apple TV, oder die normale Webseite', 'youtube', [['tv', 'Fernseh-Ansicht'], ['web', 'Webseite']]),
+    toggle('Musik pausieren, wenn ein Video läuft', '', 'pauseMusic'),
+    choice('Größe in Apps', 'Größer ist angenehmer, wenn du weiter weg sitzt', 'zoom', [[100, '100 %'], [110, '110 %'], [125, '125 %'], [150, '150 %']]),
+    el('h2', {}, 'Fenster'),
+    toggle('Im Vollbild starten', 'Mit F11 wechselst du jederzeit', 'fullscreen'),
+    env.screens > 1 ? option({ title: 'Auf den anderen Bildschirm wechseln', run: () => { play('on'); send({ t: 'nextScreen' }); } }) : null,
+    option({
+      title: 'Mit Windows starten', value: () => env.autostart,
+      run: () => { env.autostart = !env.autostart; play(env.autostart ? 'on' : 'off'); send({ t: 'autostart', on: env.autostart }); },
+    }),
+    option({
+      title: 'Verknüpfung am Desktop anlegen', value: () => (env.shortcut ? 'Angelegt' : ''),
+      run: () => { env.shortcut = true; play('on'); send({ t: 'shortcut' }); },
+    }),
+    el('h2', {}, 'Version'),
+    updateRow = option({
+      title: 'Nach Updates suchen', text: `Installiert ist Version ${env.version}`,
+      value: () => (checking ? 'Suche läuft' : !update ? '' : update.state === 'new' ? `Version ${update.version} ist da` : update.state === 'offline' ? 'Keine Verbindung' : 'Alles aktuell'),
+      run: () => {
+        if (update && update.state === 'new') return askUpdate();
+        checking = true; play('on'); send({ t: 'checkUpdate' });
+      },
+    }),
+    el('h2', {}, 'Konten'),
+    option({ title: 'Überall abmelden', text: 'Löscht alle Anmeldungen und Cookies in Flimmer', run: askLogout }),
+  ].filter(Boolean);
+  $('#settings').replaceChildren(
+    el('div', { class: 'scroll' }, el('div', { class: 'set' }, el('h1', {}, 'Einstellungen'), ...rows)),
+    el('p', { class: 'foot keys' }, `Flimmer ${env.version}`, keys(['← →', 'Ändern'], ['Esc', 'Zurück'])));
+}
+
+function askLogout() {
+  openSheet('Überall abmelden?', 'Du musst dich danach in jeder App neu anmelden.', [
+    ['Abbrechen', closeSheet],
+    ['Überall abmelden', () => { closeSheet(true); play('off'); send({ t: 'clearData' }); }],
+  ]);
+}
+
+// Update -------------------------------------------------------------------------
+
+function askUpdate() {
+  if (!update || update.state !== 'new') return;
+  const notes = (update.notes || '').split('\n').map((l) => l.replace(/^[\s#*-]+/, '').replace(/[*`_]/g, '').trim()).filter(Boolean).slice(0, 6).join('\n');
+  openSheet(`Version ${update.version}`, notes, [
+    ['Jetzt aktualisieren', () => {
+      $$('#sheet .opt').forEach((n) => { n.hidden = true; });
+      $('#sheet p').textContent = 'Wird geladen. Flimmer startet danach von selbst neu.';
+      sheet.locked = true;
+      play('on');
+      send({ t: 'installUpdate' });
+    }],
+    ['Später', closeSheet],
+  ]);
+}
+
+function updateProgress(percent) {
+  if (!sheet || !sheet.locked) return;
+  if (percent >= 0) { $('#sheet p').textContent = percent < 100 ? `${percent} % geladen` : 'Fertig, Flimmer startet neu.'; return; }
+  sheet.locked = false;
+  closeSheet(true);
+  note = 'Das Update hat nicht geklappt. Prüf deine Internetverbindung und probier es nochmal.';
+  play('edge');
+  if (view === 'home') paintHome();
+}
+
+function buildAdd() {
+  let color = 0;
+  const err = el('p', { class: 'error', role: 'alert' });
+  const name = el('input', { type: 'text', maxLength: 24, spellcheck: false, placeholder: 'z. B. Jellyfin', 'data-f': 'input' });
+  const url = el('input', { type: 'text', maxLength: 500, spellcheck: false, placeholder: 'z. B. jellyfin.org', 'data-f': 'input' });
+  const sw = OWN_COLORS.map((c, i) => {
+    const n = el('button', { class: 'tube', tabIndex: -1, 'data-f': 'swatch', role: 'radio', 'aria-label': c.name, 'aria-checked': String(i === 0) });
+    paint(n, c);
+    n.addEventListener('click', () => {
+      color = i; pick(n, true); play('on'); light(c.light);
+      sw.forEach((m, j) => m.setAttribute('aria-checked', String(j === i)));
+    });
+    return n;
+  });
+  const submit = () => {
+    const title = name.value.trim();
+    let u = null;
+    try {
+      const raw = url.value.trim();
+      u = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+      if (!/^https?:$/.test(u.protocol) || !/\.|^localhost$|^\[/.test(u.hostname)) u = null;
+    } catch { u = null; }
+    if (!title) { err.textContent = 'Gib der App einen Namen.'; play('edge'); return pick(name, true); }
+    if (!u) { err.textContent = 'Diese Adresse passt nicht. Sie sollte so aussehen: beispiel.at'; play('edge'); return pick(url, true); }
+    const c = OWN_COLORS[color];
+    const app = { id: `own-${Date.now().toString(36)}`, name: title, url: u.href, light: c.light, deep: c.deep, ink: c.ink };
+    state.own.push(app);
+    state.pinned.push(app.id);
+    index = state.pinned.length - 1;
+    zone = 'row';
+    save();
+    askIcons([app]);
+    play('on');
+    show('home', true);
+  };
+  for (const i of [name, url]) i.addEventListener('pointerdown', () => pick(i, true));
+  const btn = el('button', { class: 'btn', tabIndex: -1, 'data-f': 'btn', on: { click: submit } }, 'App hinzufügen');
+  $('#add').replaceChildren(el('div', { class: 'scroll' }, el('h1', {}, 'App hinzufügen'),
+    el('div', { class: 'form' },
+      el('label', {}, 'Name', name), el('label', {}, 'Internetadresse', url),
+      el('div', { class: 'swatches', role: 'radiogroup', 'aria-label': 'Farbe' }, ...sw), err, btn)),
+  el('p', { class: 'foot keys' }, keys(['Esc', 'Zurück'])));
+}
+
+// Seitenmenü ----------------------------------------------------------------
+
+function openSheet(title, text, items) {
+  sheet = { back: spot };
+  body.classList.add('sheet');
+  const s = $('#sheet');
+  s.setAttribute('aria-label', title);
+  s.replaceChildren(el('h1', {}, title), el('p', {}, text || ''),
+    ...items.filter(Boolean).map(([label, run]) => el('button', { class: 'opt', tabIndex: -1, 'data-f': 'row', on: { click: run } }, el('b', {}, label))));
+  s.hidden = false;
+  pick(spots()[0], true);
+  play('sheet');
+}
+
+function closeSheet(quiet) {
+  if (!sheet || sheet.locked) return;
+  const back = sheet.back;
+  sheet = null;
+  body.classList.remove('sheet');
+  $('#sheet').hidden = true;
+  if (view === 'home') paintHome(); else pick(back && back.isConnected ? back : spots()[0], true);
+  if (quiet !== true) play('back');
+}
+
+function options(app) {
+  const onHome = !app;
+  app = app || current();
+  if (app === MORE || zone !== 'row' && onHome) return play('edge');
+  const i = state.pinned.indexOf(app.id);
+  const refresh = () => {
+    save();
+    if (onHome) { buildRow(); paintHome(); } else buildApps(app.id);
+  };
+  const swap = (d) => {
+    const p = state.pinned;
+    [p[i], p[i + d]] = [p[i + d], p[i]];
+    if (onHome) index = i + d;
+    closeSheet(true); play('on'); refresh();
+  };
+  openSheet(app.name, app.own ? new URL(app.url).hostname : '', [
+    ['Öffnen', () => {
+      const node = onHome ? $$('#row .tube')[index] : $(`#apps [data-id="${CSS.escape(app.id)}"]`);
+      closeSheet(true);
+      openApp(app, node);
+    }],
+    isRunning(app.id) && ['App schließen', () => { closeSheet(true); play('off'); send({ t: 'closeApp', id: app.id }); }],
+    i > 0 && ['Weiter nach vorne', () => swap(-1)],
+    i >= 0 && i < state.pinned.length - 1 && ['Weiter nach hinten', () => swap(1)],
+    i >= 0
+      ? ['Vom Startbildschirm nehmen', () => { state.pinned.splice(i, 1); closeSheet(true); play('off'); refresh(); }]
+      : ['Auf den Startbildschirm legen', () => { state.pinned.push(app.id); closeSheet(true); play('on'); refresh(); }],
+    ['Logo ändern', () => { closeSheet(true); send({ t: 'pickLogo', id: app.id }); }],
+    ownLogo.has(app.id) && ['Originallogo verwenden', () => { closeSheet(true); play('off'); send({ t: 'resetLogo', id: app.id }); }],
+    app.own && ['Löschen', () => {
+      state.own = state.own.filter((a) => a.id !== app.id);
+      state.pinned = state.pinned.filter((p) => p !== app.id);
+      send({ t: 'closeApp', id: app.id });
+      closeSheet(true); play('off'); refresh();
+    }],
+  ]);
+}
+
+// Eingaben ------------------------------------------------------------------
+
+function goBack() {
+  if (opening) { const id = opening; send({ t: 'cancelOpen' }); return backHome(id); }
+  if (sheet) return closeSheet();
+  if (view === 'add') return show('apps');
+  if (view !== 'home') return show('home');
+  if (zone !== 'row') return goZone('row', index);
+  play('edge');
+}
+
+const pace = throttle(85);
+
+function key(k, repeat) {
+  if (k === 'Escape' || k === 'Back') { if (!repeat) goBack(); return true; }
+  if (opening || (sheet && sheet.locked)) return true;
+  if (ARROWS[k]) {
+    if (!pace(repeat)) return true;
+    if (sheet || view !== 'home') moveSpot(ARROWS[k]); else moveHome(ARROWS[k]);
+    return true;
+  }
+  if (k === 'Enter') {
+    if (repeat) return true;
+    if (sheet || view !== 'home') {
+      if (spot && spot.tagName === 'INPUT') moveSpot('down'); else if (spot) spot.click();
+    } else activate();
+    return true;
+  }
+  if (k === 'Options' && !repeat && !sheet) {
+    if (view === 'home') options();
+    else if (view === 'apps' && spot && find(spot.dataset.id)) options(find(spot.dataset.id));
+    return true;
+  }
+  return false;
+}
+
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  body.classList.add('no-cursor');
+  const typing = e.target instanceof HTMLInputElement;
+  let k = e.key;
+  if (typing) {
+    if (k !== 'ArrowUp' && k !== 'ArrowDown' && k !== 'Enter' && k !== 'Escape' && k !== 'Tab') return;
+  } else {
+    if (k === ' ') k = 'Enter';
+    if (k === 'Backspace') k = 'Back';
+    if (k === 'm' || k === 'M' || k === 'ContextMenu') k = 'Options';
+  }
+  if (k === 'Tab') { e.preventDefault(); return key(e.shiftKey ? 'ArrowUp' : 'ArrowDown', e.repeat); }
+  if (key(k, e.repeat)) e.preventDefault();
+}, true);
+
+$$('#top button').forEach((n) => { n.tabIndex = -1; n.addEventListener('click', () => { goZone('top', topButtons().indexOf(n), true); activate(); }); });
+$$('#player .ctl button').forEach((n, i) => { n.tabIndex = -1; n.addEventListener('click', () => { goZone('player', i, true); activate(); }); });
+$('#scrim').addEventListener('click', () => closeSheet());
+addEventListener('contextmenu', (e) => e.preventDefault());
+// Maus: Rad blättert, Zurück-Taste geht zurück, Zeiger verschwindet von selbst.
+const wheelPace = throttle(140);
+addEventListener('wheel', (e) => {
+  if (view !== 'home' || sheet || opening || !wheelPace(true)) return;
+  const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+  if (!d) return;
+  if (zone !== 'row') goZone('row', index, true);
+  moveHome(d > 0 ? 'right' : 'left');
+}, { passive: true });
+addEventListener('mouseup', (e) => { if (e.button === 3) goBack(); });
+let idle = 0;
+addEventListener('mousemove', () => {
+  body.classList.remove('no-cursor');
+  clearTimeout(idle);
+  idle = setTimeout(() => body.classList.add('no-cursor'), 3000);
+});
+addEventListener('resize', () => { if (view === 'home') layoutRow(); });
+
+startPad((k, repeat) => {
+  if (k === 'Menu' || k === 'Home') return;
+  body.classList.add('no-cursor');
+  key(k, repeat);
+});
+
+// Uhr und Rauschen --------------------------------------------------------------
+
+function tick() {
+  $('#clock').textContent = new Intl.DateTimeFormat('de-AT', { hour: '2-digit', minute: '2-digit' }).format(new Date());
+  setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
+}
+tick();
+
+(function grain() {
+  // Feines Korn, damit die dunklen Lichtverläufe keine Streifen bilden.
+  const c = $('#grain');
+  c.width = innerWidth; c.height = innerHeight;
+  const g = c.getContext('2d');
+  const img = g.createImageData(c.width, c.height);
+  for (let i = 0; i < img.data.length; i += 4) {
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = Math.random() * 255;
+    img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+})();
+
+// Nachrichten vom Programm ---------------------------------------------------------
+
+onMessage((m) => {
+  if (m.t === 'init') {
+    env = { ...env, ...m.env };
+    load(m.state);
+    configureSound(state.settings.sound, state.settings.volume);
+    index = Math.max(0, rowApps().findIndex((a) => a.id === state.last));
+    if (env.updated) note = `Flimmer ist jetzt auf Version ${env.version}`;
+    buildRow(); paintPlayer(); paintHome();
+    askIcons(state.pinned.map(find));
+    play('start');
+  }
+  if (m.t === 'running') {
+    running = m.apps || [];
+    for (const n of $$('.tube[data-id]')) n.classList.toggle('runs', isRunning(n.dataset.id));
+    paintPlayer();
+    if (view === 'home') paintHome();
+  }
+  if (m.t === 'home') backHome(m.id, m.message);
+  if (m.t === 'shown') opening = null;
+  if (m.t === 'icon') {
+    if (m.own) ownLogo.add(m.id); else ownLogo.delete(m.id);
+    if (!m.v) { logos.delete(m.id); return; }
+    loadLogo(m.id, m.v, m.own).then((l) => {
+      logos.set(m.id, l);
+      for (const n of $$('.tube')) if (n.dataset.id === m.id) putLogo(n, l);
+    }).catch(() => {});
+  }
+  if (m.t === 'update') {
+    const was = topButtons()[topIndex];
+    checking = false;
+    update = m;
+    $('#top [data-act=update]').hidden = m.state !== 'new';
+    if (zone === 'top') topIndex = Math.max(0, topButtons().indexOf(was)); else topIndex = 0;
+    if (updateRow && updateRow.isConnected) updateRow._refresh();
+    if (view === 'home') paintHome();
+    if (m.asked) play(m.state === 'new' ? 'sheet' : 'off');
+  }
+  if (m.t === 'updateProgress') updateProgress(m.percent);
+  if (m.t === 'sound') play(m.name, m.arg);
+  if (m.t === 'pad') key(m.key, false);
+});
+
+buildRow();
+paintHome();
+send({ t: 'ready' });

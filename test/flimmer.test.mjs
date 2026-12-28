@@ -1,0 +1,261 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { chromium } from 'playwright-core';
+import { serve } from './serve.mjs';
+
+const root = new URL('../', import.meta.url);
+const file = (p) => readFile(new URL(p, root), 'utf8');
+let browser, ui, pages;
+
+before(async () => {
+  ui = await serve(new URL('src/ui', root).pathname.replace(/^\/([A-Z]:)/, '$1'));
+  pages = await serve(new URL('test', root).pathname.replace(/^\/([A-Z]:)/, '$1'));
+  browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : { channel: 'msedge' });
+});
+after(async () => { if (browser) await browser.close(); ui.close(); pages.close(); });
+
+async function shell(state = null, env = {}) {
+  const p = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+  p.errors = [];
+  p.on('pageerror', (e) => p.errors.push(e.message));
+  await p.goto(ui.url + 'index.html');
+  p.recv = (m) => p.evaluate((x) => window.__recv(x), m);
+  p.sent = (t) => p.evaluate((x) => (window.__sent || []).filter((m) => m.t === x), t);
+  p.press = async (...ks) => { for (const k of ks) { await p.keyboard.press(k); await p.waitForTimeout(30); } };
+  p.lit = () => p.evaluate(() => document.querySelector(`#${document.body.dataset.view} .tube.lit .n`)?.textContent);
+  p.saved = async () => (await p.sent('save')).at(-1)?.state;
+  await p.recv({ t: 'init', env: { version: '1.0.0', screens: 2, ...env }, state });
+  return p;
+}
+
+test('Pfeiltasten wandern über die Reihe und stoppen am Rand', async () => {
+  const p = await shell();
+  assert.equal(await p.lit(), 'Netflix');
+  await p.press('ArrowLeft');
+  assert.equal(await p.lit(), 'Netflix');
+  await p.press('ArrowRight', 'ArrowRight');
+  assert.equal(await p.lit(), 'YouTube');
+  for (let i = 0; i < 12; i++) await p.press('ArrowRight');
+  assert.equal(await p.lit(), 'Alle Apps');
+  assert.deepEqual(p.errors, []);
+});
+
+test('Enter öffnet die App, Esc bricht das Laden ab, danach geht es weiter', async () => {
+  const p = await shell();
+  await p.press('ArrowRight', 'Enter');
+  assert.equal((await p.sent('open'))[0].app.url, 'https://open.spotify.com/');
+  assert.equal((await p.sent('open'))[0].app.music, true);
+  await p.press('Enter', 'ArrowRight');
+  assert.equal((await p.sent('open')).length, 1);
+  await p.press('Escape');
+  assert.equal((await p.sent('cancelOpen')).length, 1);
+  await p.press('ArrowRight');
+  assert.equal(await p.lit(), 'YouTube');
+  await p.waitForTimeout(500);
+  assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('#splash')).visibility), 'hidden');
+});
+
+test('Fehlermeldung nennt die App', async () => {
+  const p = await shell();
+  await p.press('Enter');
+  await p.recv({ t: 'home', id: 'netflix', message: 'ist gerade nicht erreichbar.' });
+  assert.equal(await p.textContent('#note'), 'Netflix ist gerade nicht erreichbar.');
+});
+
+test('Optionen: verschieben, abnehmen und wieder auflegen wird gespeichert', async () => {
+  const p = await shell();
+  await p.press('m', 'ArrowDown', 'Enter');
+  assert.deepEqual((await p.saved()).pinned.slice(0, 2), ['spotify', 'netflix']);
+  assert.equal(await p.lit(), 'Netflix');
+  await p.press('m');
+  await p.click('#sheet >> text=Vom Startbildschirm nehmen');
+  assert.ok(!(await p.saved()).pinned.includes('netflix'));
+  for (let i = 0; i < 9; i++) await p.press('ArrowRight');
+  await p.press('Enter');
+  assert.equal(await p.lit(), 'Netflix');
+  await p.press('Enter');
+  await p.click('#sheet >> text=Auf den Startbildschirm legen');
+  assert.equal((await p.saved()).pinned.at(-1), 'netflix');
+});
+
+test('Eigene App: prüft Eingaben, legt an und löscht wieder', async () => {
+  const p = await shell();
+  await p.evaluate(() => document.querySelector('#row .tube:last-child').click());
+  await p.click('#apps >> text=App hinzufügen');
+  await p.keyboard.type('Mein Server');
+  await p.press('Enter');
+  await p.keyboard.type('kein url');
+  await p.click('#add .btn');
+  assert.match(await p.textContent('#add .error'), /Adresse/);
+  await p.fill('#add input >> nth=1', 'jellyfin.example.org');
+  await p.click('#add .btn');
+  const own = (await p.saved()).own[0];
+  assert.equal(own.url, 'https://jellyfin.example.org/');
+  assert.equal(await p.lit(), 'Mein Server');
+  await p.press('m');
+  await p.click('#sheet >> text=Löschen');
+  assert.equal((await p.saved()).own.length, 0);
+  assert.deepEqual(p.errors, []);
+});
+
+test('Einstellungen ändern sich mit Enter und Pfeilen', async () => {
+  const p = await shell();
+  await p.press('ArrowUp', 'Enter', 'Enter');
+  assert.equal((await p.saved()).settings.sound, false);
+  await p.press('ArrowDown', 'ArrowRight');
+  assert.equal((await p.saved()).settings.volume, 70);
+  await p.press('ArrowDown', 'ArrowDown', 'ArrowRight');
+  assert.equal((await p.saved()).settings.youtube, 'web');
+  await p.press('Escape', 'ArrowDown', 'ArrowRight', 'ArrowRight', 'Enter');
+  assert.equal((await p.sent('open'))[0].app.url, 'https://www.youtube.com/');
+});
+
+test('Läuft Musik, erscheinen Titel und Bedienung', async () => {
+  const p = await shell();
+  await p.recv({ t: 'running', apps: [{ id: 'spotify', playing: true, title: 'Lied', artist: 'Band' }] });
+  await p.press('ArrowDown', 'Enter', 'ArrowRight', 'Enter');
+  assert.deepEqual((await p.sent('media')).map((m) => m.cmd), ['pause', 'nexttrack']);
+  await p.recv({ t: 'running', apps: [] });
+  assert.equal(await p.isVisible('#player'), false);
+  await p.press('ArrowRight');
+  assert.equal(await p.lit(), 'Spotify');
+});
+
+test('Update: Knopf, Neuigkeiten, Fortschritt, Fehler', async () => {
+  const p = await shell();
+  assert.equal(await p.isVisible('#top [data-act=update]'), false);
+  await p.recv({ t: 'update', state: 'new', version: '1.1.0', notes: '- Neu' });
+  await p.press('ArrowUp', 'Enter');
+  assert.equal(await p.textContent('#sheet h1'), 'Version 1.1.0');
+  await p.press('Enter');
+  assert.equal((await p.sent('installUpdate')).length, 1);
+  await p.recv({ t: 'updateProgress', percent: 40 });
+  assert.equal(await p.textContent('#sheet p'), '40 % geladen');
+  await p.press('Escape', 'Enter');
+  assert.equal(await p.isVisible('#sheet'), true);
+  assert.equal((await p.sent('installUpdate')).length, 1);
+  await p.recv({ t: 'updateProgress', percent: -1 });
+  assert.equal(await p.isVisible('#sheet'), false);
+  assert.match(await p.textContent('#note'), /nicht geklappt/);
+});
+
+test('Töne sind hörbar, kurz und übersteuern nicht', async () => {
+  const p = await shell();
+  const r = await p.evaluate(async () => {
+    const s = await import('./sound.js');
+    const out = {};
+    for (const n in s.SOUNDS) out[n] = await s.measure(n);
+    return out;
+  });
+  for (const [n, { peak, seconds }] of Object.entries(r)) {
+    assert.ok(peak > 0.05 && peak < 0.95, `${n}: Spitze ${peak}`);
+    assert.ok(seconds < (n === 'start' ? 2.6 : 1.6), `${n}: ${seconds}s`);
+  }
+});
+
+test('Controller steuert die Oberfläche', async () => {
+  const p = await shell();
+  await p.evaluate(() => {
+    const pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
+    window.pad = pad;
+    navigator.getGamepads = () => [pad];
+  });
+  const tap = async (i) => { await p.evaluate((n) => { window.pad.buttons[n].pressed = true; }, i); await p.waitForTimeout(60); await p.evaluate((n) => { window.pad.buttons[n].pressed = false; }, i); await p.waitForTimeout(60); };
+  await p.waitForTimeout(60);
+  await tap(15);
+  assert.equal(await p.lit(), 'Spotify');
+  await tap(0);
+  assert.equal((await p.sent('open')).length, 1);
+});
+
+// Pfeiltasten auf fremden Webseiten --------------------------------------------------
+
+async function site() {
+  const p = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  p.errors = [];
+  p.on('pageerror', (e) => p.errors.push(e.message));
+  await p.addInitScript(() => { window.posts = []; window.chrome = window.chrome || {}; window.chrome.webview = { postMessage: (m) => window.posts.push(m) }; });
+  await p.addInitScript({ content: await file('src/inject/media.js') });
+  await p.addInitScript({ content: (await file('src/inject/nav.js')).replace('/*PLAYER*/', '/watch/') });
+  await p.goto(pages.url + 'seite.html');
+  p.press = async (...ks) => { for (const k of ks) { await p.keyboard.press(k); await p.waitForTimeout(60); } };
+  p.at = () => p.evaluate(() => document.activeElement.id);
+  p.posts = (t) => p.evaluate((x) => window.posts.filter((m) => m.t === x), t);
+  return p;
+}
+
+test('Webseite: Einstieg im Inhalt, Karten in alle Richtungen', async () => {
+  const p = await site();
+  await p.press('ArrowDown');
+  assert.equal(await p.at(), 'k0-0');
+  await p.press('ArrowRight', 'ArrowRight');
+  assert.equal(await p.at(), 'k0-2');
+  await p.press('ArrowDown');
+  assert.equal(await p.at(), 'k1-2');
+  await p.press('ArrowLeft', 'ArrowUp');
+  assert.equal(await p.at(), 'k0-1');
+  await p.press('Enter');
+  assert.match(p.url(), /#film-0-1$/);
+  assert.deepEqual(p.errors, []);
+});
+
+test('Webseite: scrollt mit, blättert waagrecht und überspringt Unsichtbares', async () => {
+  const p = await site();
+  await p.press('ArrowDown');
+  for (let i = 0; i < 7; i++) { await p.press('ArrowDown'); await p.waitForTimeout(350); }
+  assert.equal(await p.at(), 'k7-0');
+  await p.press('ArrowDown', 'Enter');
+  assert.equal(await p.at(), 'rolle');
+  assert.equal(await p.evaluate(() => window.geklickt), 1);
+  await p.evaluate(() => scrollTo(0, 0));
+  await p.mouse.click(640, 700);
+  await p.press('ArrowDown');
+  for (let i = 0; i < 8; i++) { await p.press('ArrowRight'); await p.waitForTimeout(300); }
+  assert.equal(await p.at(), 'k0-8');
+});
+
+test('Webseite: Dialog fängt die Auswahl, Textfeld behält seine Pfeile', async () => {
+  const p = await site();
+  await p.evaluate(() => document.querySelector('#dialog').classList.add('auf'));
+  await p.press('ArrowDown');
+  assert.equal(await p.at(), 'ja');
+  await p.press('ArrowRight');
+  assert.equal(await p.at(), 'nein');
+  await p.press('ArrowDown');
+  assert.equal(await p.at(), 'nein');
+  await p.evaluate(() => document.querySelector('#dialog').classList.remove('auf'));
+  await p.focus('#suche');
+  await p.keyboard.type('abc');
+  await p.press('ArrowLeft', 'Backspace');
+  assert.equal(await p.inputValue('#suche'), 'ac');
+  assert.equal((await p.posts('editing')).at(-1).on, true);
+  assert.equal((await p.posts('back')).length, 0);
+  await p.press('ArrowDown');
+  assert.match(await p.at(), /^k0-/);
+  await p.press('Backspace');
+  assert.equal((await p.posts('back')).length, 1);
+});
+
+test('Webseite: im Player gehören die Pfeile dem Player', async () => {
+  const p = await site();
+  await p.press('ArrowDown', 'ArrowRight');
+  await p.evaluate(() => history.pushState(null, '', '/watch/1'));
+  await p.press('ArrowRight');
+  assert.equal(await p.at(), 'k0-1');
+});
+
+test('Medien: meldet Titel und reicht Befehle weiter', async () => {
+  const p = await site();
+  await p.evaluate(() => {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: 'Lied', artist: 'Band', artwork: [{ src: 'https://example.org/a.png' }] });
+    navigator.mediaSession.playbackState = 'playing';
+    navigator.mediaSession.setActionHandler('pause', () => { window.pausiert = true; navigator.mediaSession.playbackState = 'paused'; });
+  });
+  await p.waitForTimeout(1200);
+  assert.deepEqual((await p.posts('media')).at(-1), { t: 'media', playing: true, title: 'Lied', artist: 'Band', art: 'https://example.org/a.png' });
+  await p.evaluate(() => window.__flimmer.cmd('pause'));
+  await p.waitForTimeout(400);
+  assert.equal(await p.evaluate(() => window.pausiert), true);
+  assert.equal((await p.posts('media')).at(-1).playing, false);
+});

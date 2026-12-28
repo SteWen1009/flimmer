@@ -1,0 +1,17 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><title>Testseite</title>
+<style>
+body{margin:0;background:#111;color:#eee;font:16px sans-serif}
+header{position:fixed;inset:0 0 auto;height:60px;background:#000;display:flex;gap:20px;align-items:center;padding:0 40px;z-index:5}
+main{padding:90px 40px}.reihe{display:flex;gap:10px;margin:20px 0 50px;overflow:hidden}
+.karte{position:relative;flex:none;width:200px;height:112px;background:#345}.karte a{position:absolute;inset:0}.karte img{position:absolute;inset:0;width:100%;height:100%}
+.weg{opacity:0}#dialog{position:fixed;inset:0;background:#000a;display:none;place-content:center;z-index:20}#dialog.auf{display:grid}
+</style>
+<header><a href="#start" id="logo">Start</a><a href="#neu" id="neu">Neu</a><input id="suche" type="text"><button class="weg" id="unsichtbar">x</button></header>
+<main></main>
+<div id="dialog"><div><button id="ja">Ja</button> <button id="nein">Nein</button></div></div>
+<video id="v" style="display:none"></video>
+<script>
+const m=document.querySelector('main');
+for(let r=0;r<8;r++){const d=document.createElement('div');d.className='reihe';for(let i=0;i<12;i++)d.innerHTML+=`<div class="karte"><a href="#film-${r}-${i}" id="k${r}-${i}"></a><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></div>`;m.append(d)}
+const rolle=document.createElement('div');rolle.id='rolle';rolle.tabIndex=0;rolle.setAttribute('role','button');rolle.style.cssText='width:200px;height:60px;background:#543';rolle.onclick=()=>window.geklickt=(window.geklickt||0)+1;m.append(rolle);
+</script>

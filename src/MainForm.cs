@@ -1,0 +1,490 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+
+namespace Flimmer
+{
+    /// <summary>Das Fenster: Startbildschirm, offene Apps und Schnellmenü übereinander.</summary>
+    internal sealed class MainForm : Form
+    {
+        private readonly ShellPane shell = new ShellPane();
+        private readonly ShellPane bar = new ShellPane();
+        private readonly Dictionary<string, AppView> apps = new Dictionary<string, AppView>();
+        private readonly string testDir;
+        private AppView current;
+        private string opening;
+        private bool barOpen, barReady, fullscreen, videoFullscreen;
+        private Rectangle windowBounds;
+
+        internal MainForm(string testDir)
+        {
+            this.testDir = testDir;
+            Text = Program.AppName;
+            BackColor = Color.Black;
+            KeyPreview = true;
+            AutoScaleMode = AutoScaleMode.None;
+            StartPosition = FormStartPosition.Manual;
+            Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            MinimumSize = new Size(800, 500);
+            Settings.Load();
+
+            var area = Screen.FromPoint(Cursor.Position).WorkingArea;
+            var w = Math.Min(area.Width * 3 / 4, area.Height * 3 / 4 * 16 / 9);
+            windowBounds = new Rectangle(area.X + (area.Width - w) / 2, area.Y + (area.Height - w * 9 / 16) / 2, w, w * 9 / 16);
+            Bounds = windowBounds;
+            SetFullscreen(Settings.Fullscreen);
+        }
+
+        internal ShellPane Shell => shell;
+        internal ShellPane Bar => bar;
+        internal AppView Current => current;
+        internal IReadOnlyDictionary<string, AppView> Apps => apps;
+        internal bool BarOpen => barOpen;
+
+        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Native.DarkTitle(Handle); }
+
+        protected override async void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            try
+            {
+                await Browser.StartAsync();
+                shell.OnKey = ShellKey;
+                shell.OnMessage = ShellMessage;
+                await shell.CreateAsync(this, "index.html");
+                shell.Panel.BringToFront();
+                Arrange();
+                shell.Focus();
+                shell.Core.ProcessFailed += (s, x) =>
+                {
+                    Log.Write("Oberfläche: " + x.ProcessFailedKind);
+                    if (x.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) Restart();
+                    else if (x.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) shell.Core.Reload();
+                };
+            }
+            catch (WebView2RuntimeNotFoundException)
+            {
+                var r = MessageBox.Show(this,
+                    "Flimmer braucht die „WebView2 Runtime“ von Microsoft, und die fehlt auf diesem PC.\n\nDie Downloadseite jetzt öffnen? Danach Flimmer einfach nochmal starten.",
+                    Program.AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+                if (r == DialogResult.Yes) Process.Start("https://go.microsoft.com/fwlink/p/?LinkId=2124703");
+                Close();
+            }
+            catch (Exception x)
+            {
+                Log.Write(x);
+                if (testDir != null) { Environment.ExitCode = 2; Close(); return; }
+                MessageBox.Show(this, "Flimmer konnte nicht starten:\n" + x.Message + "\n\nMehr dazu steht in\n" + Log.FilePath, Program.AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Close();
+            }
+        }
+
+        // Nachrichten der Oberfläche ---------------------------------------------------
+
+        private void ShellMessage(Dictionary<string, object> m)
+        {
+            switch (m.Str("t"))
+            {
+                case "ready": Init(); break;
+                case "save": Save(m.Obj("state")); break;
+                case "open": var info = AppInfo.From(m.Obj("app") ?? new Dictionary<string, object>()); if (info != null) Open(info); break;
+                case "cancelOpen": opening = null; break;
+                case "media": if (apps.TryGetValue(m.Str("id"), out var a)) a.Media(m.Str("cmd")); break;
+                case "closeApp": CloseApp(m.Str("id")); break;
+                case "quit": Close(); break;
+                case "nextScreen": NextScreen(); break;
+                case "autostart": Settings.Autostart = m.Bool("on"); break;
+                case "shortcut": Try(Installer.DesktopShortcut); break;
+                case "clearData": ClearData(); break;
+                case "icons": Icons.Request(m, SendIcon); break;
+                case "pickLogo": PickLogo(m.Str("id")); break;
+                case "resetLogo": Icons.Reset(m.Str("id")); SendIcon(m.Str("id")); break;
+                case "checkUpdate": CheckUpdate(true); break;
+                case "installUpdate": InstallUpdate(); break;
+            }
+        }
+
+        private async void Init()
+        {
+            shell.Send(new
+            {
+                t = "init",
+                state = Settings.State,
+                env = new
+                {
+                    version = Updater.Version, screens = Screen.AllScreens.Length, autostart = Settings.Autostart,
+                    installed = Installer.IsInstalled, updated = Installer.JustUpdated,
+                },
+            });
+            Broadcast();
+            try
+            {
+                if (bar.Controller == null)
+                {
+                    // Schnellmenü vorab laden, damit F1 sofort reagiert.
+                    bar.OnKey = BarKey;
+                    bar.OnMessage = BarMessage;
+                    await bar.CreateAsync(this, "bar.html");
+                    bar.Panel.Visible = false;
+                    Arrange();
+                }
+            }
+            catch (Exception e) { Log.Write(e); }
+            if (testDir != null) { SelfTest.Run(this, testDir); return; }
+            CheckUpdate(false);
+            var timer = new Timer { Interval = 20 * 60 * 1000 };
+            timer.Tick += (s, e) => CheckUpdate(false);
+            timer.Start();
+        }
+
+        private void Save(Dictionary<string, object> state)
+        {
+            if (state == null) return;
+            var arrows = Settings.Arrows;
+            Settings.Save(state);
+            if (arrows != Settings.Arrows) foreach (var v in apps.Values) Run(v.ApplyArrowsAsync());
+        }
+
+        private static async void Run(Task t) { try { await t; } catch (Exception e) { Log.Write(e); } }
+        private static void Try(Action a) { try { a(); } catch (Exception e) { Log.Write(e); } }
+
+        private void Broadcast()
+        {
+            var list = apps.Values.Select(v => new { id = v.Info.Id, playing = v.Playing, title = v.Title, artist = v.Artist, art = v.Art }).ToArray();
+            shell.Send(new { t = "running", apps = list });
+            if (barOpen) SendBar(false);
+        }
+
+        private void SendBar(bool open)
+        {
+            bar.Send(new
+            {
+                t = "bar", open = open || barOpen, state = Settings.State, current = current?.Info.Id,
+                apps = apps.Values.Select(v => new { id = v.Info.Id, playing = v.Playing, title = v.Title, artist = v.Artist, art = v.Art, icon = Icons.Stamp(v.Info.Id), own = Icons.IsOwn(v.Info.Id) }).ToArray(),
+            });
+        }
+
+        // Apps öffnen und verlassen ------------------------------------------------------
+
+        internal async void Open(AppInfo info)
+        {
+            opening = info.Id;
+            var watch = Stopwatch.StartNew();
+            try
+            {
+                if (apps.TryGetValue(info.Id, out var view) && view.Info.Url != info.Url) { CloseApp(info.Id); view = null; }
+                if (view == null)
+                {
+                    view = new AppView(info);
+                    apps[info.Id] = view;
+                    var v = view;
+                    v.OnKey = (k, ctrl, alt) => AppKey(v, k, ctrl, alt);
+                    v.Changed = Broadcast;
+                    v.Command = m => AppCommand(v, m);
+                    v.Failed = text => { var home = current == v || opening == v.Info.Id; CloseApp(v.Info.Id, false); if (home) Home(v.Info.Id, text); };
+                    v.AudioStarted = () => { if (current == v && !v.Info.Music && Settings.PauseMusic) PauseMusic(); };
+                    await v.StartAsync(this);
+                    if (v.Disposed) return;
+                    v.Core.ContainsFullScreenElementChanged += (s, e) => { if (current == v) VideoFullscreen(v.Core.ContainsFullScreenElement); };
+                    Broadcast();
+                    await Task.WhenAny(v.Ready, Task.Delay(9000));
+                }
+                // Der wachsenden Kachel Zeit geben, sonst reißt die Animation ab.
+                var rest = 460 - (int)watch.ElapsedMilliseconds;
+                if (rest > 0) await Task.Delay(rest);
+                if (opening != info.Id || view.Disposed) return;
+                Show(view);
+            }
+            catch (Exception e)
+            {
+                Log.Write(e);
+                CloseApp(info.Id, false);
+                Home(info.Id, "ließ sich nicht öffnen.");
+            }
+        }
+
+        private void Show(AppView view)
+        {
+            opening = null;
+            if (current != null && current != view) { current.Leave(); current.Visible = false; }
+            current = view;
+            view.Enter();
+            HideBar();
+            shell.Visible = false;
+            shell.Send(new { t = "shown", id = view.Info.Id });
+            view.Focus();
+            if (!view.Info.Music && Settings.PauseMusic && view.Core.IsDocumentPlayingAudio) PauseMusic();
+            Icons.FromPage(view.Info.Id, view.Core, SendIcon);
+        }
+
+        internal void Home(string id = null, string error = null)
+        {
+            var from = current;
+            id = id ?? from?.Info.Id;
+            opening = null;
+            HideBar();
+            shell.Visible = true;
+            shell.Panel.BringToFront();
+            current = null;
+            if (from != null) { from.Leave(); from.Visible = false; }
+            VideoFullscreen(false);
+            shell.Send(new { t = "home", id, message = error });
+            shell.Focus();
+        }
+
+        internal void CloseApp(string id, bool goHome = true)
+        {
+            if (!apps.TryGetValue(id, out var v)) return;
+            var wasCurrent = current == v;
+            if (wasCurrent && goHome) Home(id);
+            if (current == v) current = null;
+            apps.Remove(id);
+            v.Dispose();
+            Broadcast();
+        }
+
+        private void PauseMusic() { foreach (var v in apps.Values) if (v.Info.Music && v.Playing) v.Media("pause"); }
+
+        private async void ClearData()
+        {
+            try
+            {
+                foreach (var id in apps.Keys.ToArray()) CloseApp(id);
+                await shell.Core.Profile.ClearBrowsingDataAsync();
+                Home(null, "Alle Anmeldungen sind gelöscht.");
+            }
+            catch (Exception e) { Log.Write(e); }
+        }
+
+        private void AppCommand(AppView v, Dictionary<string, object> m)
+        {
+            if (m.Str("t") == "sound") { if (current == v) shell.Send(new { t = "sound", name = m.Str("name"), arg = m.Num("arg", 0.5) }); return; }
+            if (current != v) return;
+            switch (m.Str("t"))
+            {
+                case "goHome": Home(); break;
+                case "back": Back(v); break;
+                case "pad":
+                    var key = m.Str("key");
+                    if (key == "Home") Home();
+                    else if (key == "Menu") ToggleBar();
+                    else if (key == "Back") Back(v);
+                    else v.PressKey(key);
+                    break;
+            }
+        }
+
+        /// <summary>Zurück heißt: Vollbild verlassen, sonst eine Seite zurück, sonst zum Startbildschirm.</summary>
+        private void Back(AppView v)
+        {
+            if (v.Popup != null) v.ClosePopup();
+            else if (v.IsTv || v.Core.ContainsFullScreenElement) v.PressKey("Escape");
+            else if (v.Core.CanGoBack) { v.Core.GoBack(); shell.Send(new { t = "sound", name = "back" }); }
+            else Home();
+        }
+
+        // Schnellmenü ----------------------------------------------------------------------
+
+        internal void ToggleBar()
+        {
+            if (barOpen) { HideBar(); current?.Focus(); return; }
+            if (current == null || !barReady) return;
+            SendBar(true);
+            barOpen = true;
+            Arrange();
+            bar.Panel.Visible = true;
+            bar.Visible = true;
+            bar.Panel.BringToFront();
+            bar.Focus();
+        }
+
+        private void HideBar()
+        {
+            if (!barOpen) return;
+            barOpen = false;
+            bar.Panel.Visible = false;
+            SendBar(false);
+        }
+
+        private void BarMessage(Dictionary<string, object> m)
+        {
+            switch (m.Str("t"))
+            {
+                case "barReady": barReady = true; break;
+                case "goHome": Home(); break;
+                case "closeBar": HideBar(); current?.Focus(); break;
+                case "reload": HideBar(); current?.Core.Reload(); current?.Focus(); break;
+                case "switch": if (apps.TryGetValue(m.Str("id"), out var v)) Show(v); break;
+                default: ShellMessage(m); break;
+            }
+        }
+
+        // Tasten ------------------------------------------------------------------------------
+
+        private bool Common(uint key, bool alt)
+        {
+            if (key == Keys.F11) { Later(() => SetFullscreen(!fullscreen)); return true; }
+            if (key == Keys.F4 && alt) { Later(Close); return true; }
+            return false;
+        }
+
+        private bool ShellKey(uint key, bool ctrl, bool alt) => Common(key, alt);
+
+        private bool BarKey(uint key, bool ctrl, bool alt)
+        {
+            if (key == Keys.F1) { Later(ToggleBar); return true; }
+            if (key == Keys.Home) { Later(() => Home()); return true; }
+            return Common(key, alt);
+        }
+
+        private bool AppKey(AppView v, uint key, bool ctrl, bool alt)
+        {
+            if (key == Keys.F1) { Later(ToggleBar); return true; }
+            if (key == Keys.Home && !ctrl && !alt && !v.Editing) { Later(() => Home()); return true; }
+            if (key == Keys.F5) { Later(() => v.Core.Reload()); return true; }
+            if (key == Keys.BrowserBack) { Later(() => Back(v)); return true; }
+            return Common(key, alt);
+        }
+
+        private void Later(Action a) { if (IsHandleCreated && !IsDisposed) BeginInvoke(a); }
+
+        // Fenster --------------------------------------------------------------------------------
+
+        private void SetFullscreen(bool on)
+        {
+            if (on == fullscreen && IsHandleCreated) return;
+            var screen = Screen.FromRectangle(Bounds);
+            if (on)
+            {
+                if (!fullscreen) windowBounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+                WindowState = FormWindowState.Normal;
+                FormBorderStyle = FormBorderStyle.None;
+                Bounds = screen.Bounds;
+            }
+            else
+            {
+                FormBorderStyle = FormBorderStyle.Sizable;
+                Bounds = windowBounds;
+            }
+            fullscreen = on;
+            Arrange();
+        }
+
+        /// <summary>Geht ein Video im Fenstermodus auf Vollbild, füllt es den ganzen Bildschirm und danach wieder das Fenster.</summary>
+        private void VideoFullscreen(bool on)
+        {
+            if (on && !fullscreen) { videoFullscreen = true; SetFullscreen(true); }
+            else if (!on && videoFullscreen) { videoFullscreen = false; SetFullscreen(false); }
+        }
+
+        private void NextScreen()
+        {
+            var all = Screen.AllScreens;
+            var now = Array.FindIndex(all, s => s.DeviceName == Screen.FromControl(this).DeviceName);
+            var next = all[(now + 1) % all.Length];
+            windowBounds = new Rectangle(next.WorkingArea.X + (next.WorkingArea.Width - windowBounds.Width) / 2,
+                next.WorkingArea.Y + (next.WorkingArea.Height - windowBounds.Height) / 2, windowBounds.Width, windowBounds.Height);
+            Bounds = fullscreen ? next.Bounds : windowBounds;
+            Arrange();
+            shell.Focus();
+        }
+
+        private void Arrange()
+        {
+            var size = ClientSize;
+            if (size.Width < 1 || size.Height < 1) return;
+            foreach (var p in new WebPane[] { shell }.Concat(apps.Values)) p.Panel.Bounds = new Rectangle(Point.Empty, size);
+            var h = size.Width / 10;
+            bar.Panel.Bounds = new Rectangle(0, size.Height - h, size.Width, h);
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            if (WindowState != FormWindowState.Minimized) Arrange();
+        }
+
+        protected override void OnMove(EventArgs e)
+        {
+            base.OnMove(e);
+            foreach (var p in new WebPane[] { shell, bar }.Concat(apps.Values)) p.Controller?.NotifyParentWindowPositionChanged();
+        }
+
+        protected override void OnActivated(EventArgs e)
+        {
+            base.OnActivated(e);
+            Later(() =>
+            {
+                if (barOpen) bar.Focus();
+                else if (current?.Popup != null) current.Popup.Focus();
+                else if (current != null) current.Focus();
+                else shell.Focus();
+            });
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == (int)Native.ShowMessage)
+            {
+                if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+                Activate();
+                Native.SetForegroundWindow(Handle);
+            }
+            base.WndProc(ref m);
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            base.OnFormClosing(e);
+            foreach (var v in apps.Values.ToArray()) v.Dispose();
+            apps.Clear();
+            bar.Dispose();
+            shell.Dispose();
+        }
+
+        private void Restart()
+        {
+            Process.Start(Application.ExecutablePath, "--warte " + Process.GetCurrentProcess().Id);
+            Close();
+        }
+
+        // Icons und Updates ---------------------------------------------------------------------------
+
+        private void SendIcon(string id) => Later(() => shell.Send(new { t = "icon", id, v = Icons.Stamp(id), own = Icons.IsOwn(id) }));
+
+        private void PickLogo(string id)
+        {
+            using (var d = new OpenFileDialog { Title = "Logo auswählen", Filter = "Bilder|*.png;*.svg;*.webp;*.jpg;*.jpeg;*.ico" })
+            {
+                if (d.ShowDialog(this) == DialogResult.OK) Try(() => { Icons.SetOwn(id, d.FileName); SendIcon(id); });
+            }
+            shell.Focus();
+        }
+
+        private async void CheckUpdate(bool asked)
+        {
+            var r = await Updater.CheckAsync();
+            if (IsDisposed) return;
+            shell.Send(new { t = "update", version = r.Version, notes = r.Notes, state = r.State, asked });
+        }
+
+        private async void InstallUpdate()
+        {
+            try
+            {
+                await Updater.InstallAsync(p => Later(() => shell.Send(new { t = "updateProgress", percent = p })));
+                Close();
+            }
+            catch (Exception e)
+            {
+                Log.Write(e);
+                shell.Send(new { t = "updateProgress", percent = -1 });
+            }
+        }
+    }
+}

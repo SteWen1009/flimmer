@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Flimmer</title>
+<link rel="stylesheet" href="shell.css">
+</head>
+<body data-view="home">
+
+<div id="room" aria-hidden="true">
+  <div class="light"></div>
+  <div class="light"></div>
+  <canvas id="grain" width="256" height="256"></canvas>
+</div>
+
+<main id="home" class="view">
+  <header class="top">
+    <nav id="top" aria-label="Menü">
+      <button data-act="update" hidden>Update installieren</button>
+      <button data-act="settings">Einstellungen</button>
+      <button data-act="quit">Beenden</button>
+    </nav>
+    <time id="clock"></time>
+  </header>
+
+  <div id="row" role="list" aria-label="Apps"></div>
+  <p id="note" aria-live="polite"></p>
+
+  <footer class="bottom">
+    <div id="player" hidden>
+      <div class="art"></div>
+      <div class="meta"><b></b><span></span></div>
+      <div class="ctl">
+        <button data-media="previoustrack" aria-label="Voriger Titel"><svg viewBox="0 0 24 24"><path d="M6 5h2.4v14H6zM19 5.4v13.2L9.4 12z"/></svg></button>
+        <button data-media="toggle" aria-label="Wiedergabe oder Pause"><svg viewBox="0 0 24 24"><path class="i-play" d="M7 4.6v14.8L19.4 12z"/><path class="i-pause" d="M6.5 5h3.8v14H6.5zM13.7 5h3.8v14h-3.8z"/></svg></button>
+        <button data-media="nexttrack" aria-label="Nächster Titel"><svg viewBox="0 0 24 24"><path d="M15.6 5H18v14h-2.4zM5 5.4 14.6 12 5 18.6z"/></svg></button>
+      </div>
+    </div>
+    <p id="hints"></p>
+  </footer>
+</main>
+
+<section id="apps" class="view" aria-label="Alle Apps"></section>
+<section id="settings" class="view" aria-label="Einstellungen"></section>
+<section id="add" class="view" aria-label="Eigene App hinzufügen"></section>
+
+<div id="scrim"></div>
+<aside id="sheet" role="dialog" aria-modal="true" hidden></aside>
+
+<div id="splash" aria-hidden="true"><div class="tube"></div><div class="mark"></div><h1></h1><p></p></div>
+
+<script type="module" src="shell.js"></script>
+</body>
+</html>

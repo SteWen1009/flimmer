@@ -1,0 +1,152 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+
+namespace Flimmer
+{
+    /// <summary>
+    /// Probelauf auf echtem Windows (Flimmer.exe --selftest ORDNER): bedient die App,
+    /// öffnet jeden Dienst und legt Bilder und ein Protokoll ab. Läuft bei jedem Push auf GitHub.
+    /// </summary>
+    internal static class SelfTest
+    {
+        private static MainForm form;
+        private static string dir;
+        private static readonly List<object> Checks = new List<object>();
+        private static bool failed;
+
+        internal static async void Run(MainForm f, string outDir)
+        {
+            form = f; dir = outDir;
+            Directory.CreateDirectory(dir);
+            try { await Steps(); }
+            catch (Exception e) { Check("Ablauf", false, e.ToString()); }
+            File.WriteAllText(Path.Combine(dir, "ergebnis.json"), Json.Write(Checks));
+            if (File.Exists(Log.FilePath)) File.Copy(Log.FilePath, Path.Combine(dir, "flimmer.log"), true);
+            Environment.ExitCode = failed ? 1 : 0;
+            form.Close();
+        }
+
+        private static void Check(string name, bool ok, object info = null, bool must = true)
+        {
+            if (!ok && must) failed = true;
+            Checks.Add(new { name, ok, must, info });
+        }
+
+        private static async Task<string> Eval(WebPane p, string js)
+        {
+            var args = new Dictionary<string, object> { ["expression"] = js, ["awaitPromise"] = true, ["returnByValue"] = true };
+            var r = Json.Read(await p.Core.CallDevToolsProtocolMethodAsync("Runtime.evaluate", Json.Write(args)));
+            var v = r.Obj("result");
+            return v != null && v.TryGetValue("value", out var x) ? Convert.ToString(x) : Json.Write(r);
+        }
+
+        private static async Task Shot(WebPane p, string name)
+        {
+            using (var s = File.Create(Path.Combine(dir, name + ".png")))
+                await p.Core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, s);
+        }
+
+        /// <summary>Echtes Bildschirmfoto: zeigt, was wirklich über- und untereinander liegt.</summary>
+        private static void Screenshot(string name)
+        {
+            try
+            {
+                var b = form.Bounds;
+                using (var bmp = new Bitmap(b.Width, b.Height))
+                using (var g = Graphics.FromImage(bmp))
+                {
+                    g.CopyFromScreen(b.Location, Point.Empty, b.Size);
+                    bmp.Save(Path.Combine(dir, name + ".png"), ImageFormat.Png);
+                }
+            }
+            catch (Exception e) { Check("Bildschirmfoto " + name, false, e.Message, false); }
+        }
+
+        private static async Task Until(Func<bool> done, int ms)
+        {
+            for (var t = 0; t < ms && !done(); t += 100) await Task.Delay(100);
+        }
+
+        private static async Task Steps()
+        {
+            Check("WebView2", true, Browser.Env.BrowserVersionString);
+            var catalog = Json.Read("{\"a\":" + await Eval(form.Shell, "import('./catalog.js').then(m=>JSON.stringify(m.CATALOG))") + "}");
+            var apps = ((object[])catalog["a"]).Cast<Dictionary<string, object>>().ToArray();
+            Check("App-Katalog", apps.Length > 20, apps.Length);
+
+            await Task.Delay(1500);
+            await Until(() => Icons.Stamp("netflix") > 0 && Icons.Stamp("spotify") > 0 && Icons.Stamp("twitch") > 0, 25000);
+            await Task.Delay(1500);
+            await Shot(form.Shell, "01-start");
+            Screenshot("01-start-schirm");
+
+            // Tastatur: nach rechts, dann mit Enter öffnen
+            form.Shell.PressKey("ArrowRight");
+            await Task.Delay(900);
+            await Shot(form.Shell, "02-rechts");
+            form.Shell.PressKey("Enter");
+            await Until(() => form.Current != null, 15000);
+            Check("Enter öffnet Spotify", form.Current?.Info.Id == "spotify", form.Current?.Info.Id);
+            await Task.Delay(6000);
+            Screenshot("03-spotify-schirm");
+
+            form.ToggleBar();
+            await Task.Delay(900);
+            Check("Schnellmenü offen", form.BarOpen);
+            Screenshot("04-schnellmenue-schirm");
+            await Shot(form.Bar, "04-schnellmenue");
+            form.Home();
+            await Task.Delay(900);
+            Check("Zurück am Startbildschirm", form.Current == null);
+            Screenshot("05-zurueck-schirm");
+
+            // Alle Apps ansehen, damit auch deren Icons geladen werden
+            await Eval(form.Shell, "document.querySelector('#row .tube:last-child').click()");
+            await Task.Delay(20000);
+            await Shot(form.Shell, "06-alle-apps");
+            Check("Icons", apps.All(a => Icons.Stamp(a.Str("id")) > 0), string.Join(", ", apps.Where(a => Icons.Stamp(a.Str("id")) == 0).Select(a => a.Str("id"))), false);
+            form.Home();
+
+            foreach (var a in apps)
+            {
+                var id = a.Str("id");
+                var info = new AppInfo { Id = id, Url = a.Str("url"), Nav = a.Str("nav") == "" ? "web" : a.Str("nav"), Player = a.Str("player"), Music = a.Bool("music") };
+                form.Open(info);
+                await Until(() => form.Current != null && form.Current.Info.Id == id, 14000);
+                var v = form.Current;
+                if (v == null) { Check(id, false, "nicht geöffnet", false); continue; }
+                await Task.Delay(id == "youtube" ? 9000 : 4500);
+                var url = v.Core.Source;
+                await Shot(v, "app-" + id);
+                if (!v.IsTv)
+                {
+                    v.PressKey("ArrowDown"); await Task.Delay(500);
+                    v.PressKey("ArrowRight"); await Task.Delay(500);
+                    v.PressKey("ArrowDown"); await Task.Delay(900);
+                    await Shot(v, "app-" + id + "-pfeile");
+                }
+                else { v.PressKey("ArrowRight"); await Task.Delay(700); v.PressKey("ArrowDown"); await Task.Delay(900); await Shot(v, "app-" + id + "-pfeile"); }
+                var state = await Eval(v, "JSON.stringify({title:document.title,flimmer:!!window.__flimmer,nav:!!window.__flimmerNav,focus:(document.activeElement&&document.activeElement.tagName)+' '+String(document.activeElement&&(document.activeElement.getAttribute('aria-label')||document.activeElement.textContent)||'').trim().slice(0,60),ua:navigator.userAgent.slice(0,90)})");
+                Check(id, true, new { url, state, icon = Icons.Stamp(id) > 0 }, false);
+                if (id == "netflix" || id == "spotify")
+                {
+                    const string eme = "Promise.all(['com.widevine.alpha','com.microsoft.playready','com.microsoft.playready.recommendation'].map(k=>navigator.requestMediaKeySystemAccess(k,[{initDataTypes:['cenc'],audioCapabilities:[{contentType:'audio/mp4;codecs=\"mp4a.40.2\"'}],videoCapabilities:[{contentType:'video/mp4;codecs=\"avc1.640028\"'}]}]).then(()=>k+' ja',e=>k+' nein'))).then(r=>r.join(', '))";
+                    var drm = await Eval(v, eme);
+                    Check("Kopierschutz " + id, drm.Contains("widevine.alpha ja"), drm, false);
+                }
+                form.CloseApp(id);
+                await Task.Delay(300);
+            }
+
+            var update = await Updater.CheckAsync();
+            Check("Update-Abfrage", update.State != "", update.State + " " + update.Version, false);
+        }
+    }
+}
