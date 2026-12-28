@@ -1,3 +1,3 @@
-- F2 geht zur Startseite, F4 schließt die App ganz
+- Offene Apps direkt am Startbildschirm schließen: F4 oder Klick auf „Schließen“
+- In Apps: F2 geht zur Startseite, F4 schließt die App ganz
 - Mit der Maus: an den oberen Rand fahren, dort geht es zurück
-- Pfeiltasten landen seltener auf falschen Stellen

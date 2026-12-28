@@ -281,9 +281,13 @@ test('F4 schließt am Startbildschirm eine offene App', async () => {
   await p.press('F4');
   assert.equal((await p.sent('closeApp')).length, 0);
   await p.recv({ t: 'running', apps: [{ id: 'netflix' }] });
-  assert.match(await p.textContent('#hints'), /F4/);
+  assert.match(await p.textContent('#note'), /Noch offen.*F4/);
   await p.press('F4');
   assert.deepEqual(await p.sent('closeApp'), [{ t: 'closeApp', id: 'netflix' }]);
+  await p.click('#note .close');
+  assert.equal((await p.sent('closeApp')).length, 2);
+  await p.recv({ t: 'running', apps: [] });
+  assert.equal(await p.textContent('#note'), '');
 });
 
 test('Medien: meldet Titel und reicht Befehle weiter', async () => {

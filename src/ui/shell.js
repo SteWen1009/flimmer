@@ -162,11 +162,15 @@ function paintHome() {
 
   const app = current();
   const run = running.find((r) => r.id === app.id);
-  $('#note').textContent = note || (run ? (run.playing ? 'Spielt gerade' : 'Noch offen') : '');
+  $('#note').replaceChildren(note || (run ? (run.playing ? 'Spielt gerade' : 'Noch offen') : ''));
+  if (run && !note) {
+    const x = el('button', { class: 'close', tabIndex: -1, on: { click: () => { goZone('row', index, true); key('F4', false); } } }, 'Schließen', el('kbd', {}, 'F4'));
+    $('#note').append(x);
+  }
   $('#hints').className = 'keys';
   $('#hints').replaceChildren(zone !== 'row' ? '' : app === MORE
     ? keys(['Enter', 'Öffnen'])
-    : keys(['Enter', run ? 'Weiter' : 'Öffnen'], ...(run ? [['F4', 'Schließen']] : []), ['M', 'Optionen']));
+    : keys(['Enter', run ? 'Weiter' : 'Öffnen'], ['M', 'Optionen']));
 
   if (view === 'home' && !sheet && !opening) {
     const t = zone === 'row' ? $$('#row .tube')[index]

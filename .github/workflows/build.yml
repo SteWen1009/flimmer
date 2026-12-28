@@ -88,6 +88,11 @@ jobs:
           $alt = gh release list --limit 5 --json tagName --jq '.[].tagName' | Where-Object { $_ -ne "v$v" } | Select-Object -First 1
           if (-not $alt) { "keine vorige Version" | Set-Content probe\update.txt; exit 0 }
           gh release download $alt -p Flimmer.exe -D vorher
+          # GitHub liefert die alte Antwort noch etwa eine Minute aus dem Zwischenspeicher
+          for ($i = 0; $i -lt 30; $i++) {
+            try { if ((Invoke-RestMethod "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/latest").tag_name -eq "v$v") { break } } catch { }
+            Start-Sleep 10
+          }
           Start-Process vorher\Flimmer.exe -ArgumentList "--installieren" -Wait
           $exe = "$env:LOCALAPPDATA\Programs\Flimmer\Flimmer.exe"
           $vorher = (Get-Item $exe).VersionInfo.ProductVersion

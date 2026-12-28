@@ -164,6 +164,11 @@ body[data-view='add'] #add { visibility: visible; opacity: 1; transition-delay: 
 
 #note { position: absolute; left: var(--pad); top: calc(50% + var(--u) * 12.4); color: var(--dim); transform: translateX(var(--nx, 0)); transition: transform .34s var(--ease); min-height: 1.4em; }
 
+#note .close { margin-left: calc(var(--u) * 1); padding: calc(var(--u) * .4) calc(var(--u) * .9); border-radius: calc(var(--u) * .6); background: #ffffff1a; color: var(--text); }
+#note .close kbd { font: inherit; color: var(--dim); margin-left: .6em; }
+#note .close:hover { background: var(--text); color: #000; }
+#note .close:hover kbd { color: #3a403c; }
+
 .bottom { position: absolute; inset: auto var(--pad) calc(var(--u) * 3); display: flex; align-items: center; justify-content: space-between; min-height: calc(var(--u) * 4); }
 #hints { color: var(--dim); margin-left: auto; }
 .keys kbd {
