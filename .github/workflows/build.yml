@@ -18,9 +18,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with: { node-version: 22 }
 
       - name: Oberfläche testen
@@ -53,13 +53,29 @@ jobs:
           Start-Sleep 8
           if (Test-Path $exe) { throw "Nicht entfernt" }
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: Flimmer
           path: |
             out/Flimmer.exe
             probe/
+
+      # Bilder und Protokoll des Probelaufs in den Zweig "probelauf" legen (wird jedes Mal ersetzt)
+      - name: Bilder ablegen
+        if: always() && github.event_name != 'pull_request'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force ablage | Out-Null
+          Copy-Item probe\* ablage -Recurse
+          cd ablage
+          git init -q -b probelauf
+          git config user.name "Flimmer Probelauf"
+          git config user.email "probelauf@users.noreply.github.com"
+          git add -A
+          git commit -qm "Probelauf ${{ github.sha }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" probelauf
 
       # Neue Nummer in version.txt = neues Release. Die App findet es von selbst.
       - name: Release veröffentlichen

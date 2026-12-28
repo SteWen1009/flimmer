@@ -20,6 +20,7 @@ namespace Flimmer
         private string opening;
         private bool barOpen, barReady, fullscreen, videoFullscreen;
         private Rectangle windowBounds;
+        private Timer updateTimer;
 
         internal MainForm(string testDir)
         {
@@ -137,9 +138,10 @@ namespace Flimmer
             catch (Exception e) { Log.Write(e); }
             if (testDir != null) { SelfTest.Run(this, testDir); return; }
             CheckUpdate(false);
-            var timer = new Timer { Interval = 20 * 60 * 1000 };
-            timer.Tick += (s, e) => CheckUpdate(false);
-            timer.Start();
+            if (updateTimer != null) return;
+            updateTimer = new Timer { Interval = 20 * 60 * 1000 };
+            updateTimer.Tick += (s, e) => CheckUpdate(false);
+            updateTimer.Start();
         }
 
         private void Save(Dictionary<string, object> state)
