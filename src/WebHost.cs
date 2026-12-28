@@ -27,7 +27,9 @@ namespace Flimmer
             var options = new CoreWebView2EnvironmentOptions
             {
                 // Videos dürfen ohne Mausklick starten: Mit Tastatur und Controller gibt es keinen.
-                AdditionalBrowserArguments = "--autoplay-policy=no-user-gesture-required",
+                // Musik darf im Hintergrund nicht gedrosselt oder schlafen gelegt werden.
+                AdditionalBrowserArguments = "--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling " +
+                    "--disable-renderer-backgrounding --disable-backgrounding-occluded-windows --disable-features=CalculateNativeWinOcclusion",
                 Language = CultureInfo.CurrentUICulture.Name,
                 ScrollBarStyle = CoreWebView2ScrollbarStyle.FluentOverlay,
             };

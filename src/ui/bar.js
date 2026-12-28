@@ -4,6 +4,7 @@ import { CATALOG } from './catalog.js';
 import { send, onMessage } from './host.js';
 import { play, configureSound } from './sound.js';
 import { startPad } from './pad.js';
+import { ARROWS, nearest } from './focus.js';
 import { loadLogo, putLogo } from './logo.js';
 
 const bar = document.getElementById('bar');
@@ -77,6 +78,20 @@ function build() {
     items[items.length - 1].dataset.key = 'close';
   }
 
+  if (cur) {
+    const box = document.createElement('div'), level = document.createElement('span');
+    box.className = 'laut';
+    level.textContent = `Ton ${data.volume} %`;
+    const step = (text, label, up) => {
+      const n = button('act', text, () => { play('move', up ? 1 : 0); send({ t: 'volume', id: cur.id, up }); });
+      n.setAttribute('aria-label', label);
+      n.dataset.key = up ? 'lauter' : 'leiser';
+      return n;
+    };
+    box.append(step('−', 'Leiser', false), level, step('+', 'Lauter', true));
+    parts.push(box);
+  }
+
   const gap = document.createElement('div');
   gap.className = 'gap';
   parts.push(gap);
@@ -114,13 +129,27 @@ function build() {
   bar.replaceChildren(...parts);
   const again = items.findIndex((n) => n.dataset.key === keep);
   pick(again >= 0 && isOpen ? again : 0, true);
+  measure();
 }
+
+// Schmale Fenster brauchen mehrere Zeilen: Höhe an das Programm melden.
+let height = 0;
+function measure() {
+  const h = Math.ceil(bar.offsetHeight);
+  if (h && h !== height) { height = h; send({ t: 'barHeight', px: h }); }
+}
+addEventListener('resize', measure);
 
 function close() { play('back'); send({ t: 'closeBar' }); }
 
 function key(k) {
   if (k === 'ArrowRight') return pick(index + 1);
   if (k === 'ArrowLeft') return pick(index - 1);
+  if (k === '+' || k === '-') { const n = items.find((x) => x.dataset.key === (k === '+' ? 'lauter' : 'leiser')); return n && n.click(); }
+  if (k === 'ArrowUp' || k === 'ArrowDown') {
+    const next = nearest(items[index], items, ARROWS[k]);
+    if (next) return pick(items.indexOf(next));
+  }
   if (k === 'Enter' || k === ' ') return items[index].click();
   if (k === 'Escape' || k === 'Back' || k === 'Backspace' || k === 'Menu' || k === 'ArrowUp') return close();
   if (k === 'ArrowDown') return play('edge');
@@ -138,7 +167,7 @@ startPad((k) => key(k === 'Home' ? 'Escape' : k));
 
 onMessage((m) => {
   if (m.t !== 'bar') return;
-  data = { apps: m.apps || [], own: (m.state && m.state.own) || [], current: m.current };
+  data = { apps: m.apps || [], own: (m.state && m.state.own) || [], current: m.current, volume: m.volume ?? 100 };
   if (m.state && m.state.settings) configureSound(m.state.settings.sound !== false, m.state.settings.volume ?? 60);
   const opening = m.open && !isOpen;
   if (opening) { index = 0; items = []; }

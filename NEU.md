@@ -1,3 +1,4 @@
-- Offene Apps direkt am Startbildschirm schließen: F4 oder Klick auf „Schließen“
-- In Apps: F2 geht zur Startseite, F4 schließt die App ganz
-- Mit der Maus: an den oberen Rand fahren, dort geht es zurück
+- YouTube: Lautstärke mit + und -, im Schnellmenü (F1) oder oben am Rand
+- Spotify wird im Hintergrund nicht mehr gebremst
+- Passt sich jeder Fensterform an, YouTube nimmt im Hochformat die Webseite
+- Merkt sich Größe und Position des Fensters

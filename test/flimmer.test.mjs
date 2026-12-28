@@ -15,8 +15,8 @@ before(async () => {
 });
 after(async () => { if (browser) await browser.close(); ui.close(); pages.close(); });
 
-async function shell(state = null, env = {}) {
-  const p = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+async function shell(state = null, env = {}, viewport = { width: 1600, height: 900 }) {
+  const p = await browser.newPage({ viewport });
   p.errors = [];
   p.on('pageerror', (e) => p.errors.push(e.message));
   await p.goto(ui.url + 'index.html');
@@ -105,10 +105,44 @@ test('Einstellungen ändern sich mit Enter und Pfeilen', async () => {
   assert.equal((await p.saved()).settings.sound, false);
   await p.press('ArrowDown', 'ArrowRight');
   assert.equal((await p.saved()).settings.volume, 70);
-  await p.press('ArrowDown', 'ArrowDown', 'ArrowRight');
-  assert.equal((await p.saved()).settings.youtube, 'web');
+  await p.press('ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowRight');
+  assert.equal((await p.saved()).settings.youtubeView, 'web');
   await p.press('Escape', 'ArrowDown', 'ArrowRight', 'ArrowRight', 'Enter');
   assert.equal((await p.sent('open'))[0].app.url, 'https://www.youtube.com/');
+});
+
+test('YouTube: TV-Ansicht im Breitbild, Webseite im Hochformat, offen bleibt offen', async () => {
+  const last = async (p) => (await p.sent('open')).at(-1).app;
+  const p = await shell({ v: 1, last: 'youtube', settings: { youtube: 'tv' } });
+  await p.press('Enter');
+  assert.equal((await last(p)).nav, 'tv');
+  await p.recv({ t: 'running', apps: [{ id: 'youtube' }] });
+  await p.recv({ t: 'home', id: 'youtube' });
+  await p.setViewportSize({ width: 700, height: 1000 });
+  await p.press('Enter');
+  assert.equal((await last(p)).nav, 'tv');
+  await p.recv({ t: 'running', apps: [] });
+  await p.recv({ t: 'home', id: 'youtube' });
+  await p.press('Enter');
+  assert.equal((await last(p)).url, 'https://www.youtube.com/');
+});
+
+test('Jede Fensterform: nichts ragt hinaus, Schrift bleibt lesbar', async () => {
+  for (const [width, height] of [[380, 420], [640, 900], [700, 1400], [1280, 1400], [900, 900], [1280, 500], [2560, 1440], [3440, 1440]]) {
+    const p = await shell(null, { version: '1.0.0' }, { width, height });
+    await p.recv({ t: 'update', state: 'new', version: '9.0.0' });
+    await p.recv({ t: 'running', apps: [{ id: 'spotify', playing: true, title: 'Ein ziemlich langer Liedtitel zum Testen', artist: 'Band' }] });
+    await p.waitForTimeout(450);
+    const name = `${width}x${height}`;
+    const inside = (sel) => p.evaluate((s) => [...document.querySelectorAll(s)].filter((n) => n.offsetParent).every((n) => { const r = n.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1; }), sel);
+    assert.ok(await inside('#top button, #clock, #row .big, #player, .ctl button, #note'), `Start ${name}`);
+    const apart = await p.evaluate(() => { const a = document.querySelector('.bottom').getBoundingClientRect(), b = document.querySelector('#row .big').getBoundingClientRect(), c = document.querySelector('.top').getBoundingClientRect(); return a.top >= b.bottom && c.bottom <= b.top; });
+    assert.ok(apart, `Überlappung ${name}`);
+    await p.press('ArrowUp', 'ArrowRight', 'Enter');
+    await p.waitForTimeout(250);
+    assert.ok(await p.evaluate(() => [...document.querySelectorAll('.opt')].every((n) => { const r = n.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })), `Einstellungen ${name}`);
+    await p.close();
+  }
 });
 
 test('Läuft Musik, erscheinen Titel und Bedienung', async () => {
@@ -276,6 +310,23 @@ test('Webseite: Leiste am oberen Rand für die Maus', async () => {
   assert.equal(await p.evaluate(() => window.posts.length), 2);
 });
 
+test('Fernseh-Ansicht: Lautstärke mit Plus und Minus, gilt auch fürs nächste Video', async () => {
+  const p = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await p.route('https://www.youtube.com/tv', (r) => r.fulfill({ contentType: 'text/html', body: '<body><video id=v></video></body>' }));
+  await p.addInitScript({ content: await file('src/inject/media.js') });
+  await p.addInitScript({ content: await file('src/inject/leave.js') });
+  await p.goto('https://www.youtube.com/tv');
+  for (let i = 0; i < 6; i++) await p.keyboard.press('-');
+  assert.equal(await p.evaluate(() => document.querySelector('#v').volume), 0.7);
+  await p.evaluate(() => { document.querySelector('#v').volume = 1; });
+  await p.waitForTimeout(80);
+  await p.keyboard.press('+');
+  assert.equal(await p.evaluate(() => document.querySelector('#v').volume), 0.75);
+  await p.reload();
+  await p.evaluate(() => { document.querySelector('#v').play().catch(() => {}); });
+  assert.equal(await p.evaluate(() => document.querySelector('#v').volume), 0.75);
+});
+
 test('F4 schließt am Startbildschirm eine offene App', async () => {
   const p = await shell();
   await p.press('F4');
@@ -298,7 +349,7 @@ test('Medien: meldet Titel und reicht Befehle weiter', async () => {
     navigator.mediaSession.setActionHandler('pause', () => { window.pausiert = true; navigator.mediaSession.playbackState = 'paused'; });
   });
   await p.waitForTimeout(1200);
-  assert.deepEqual((await p.posts('media')).at(-1), { t: 'media', playing: true, title: 'Lied', artist: 'Band', art: 'https://example.org/a.png' });
+  assert.deepEqual((await p.posts('media')).at(-1), { t: 'media', playing: true, title: 'Lied', artist: 'Band', art: 'https://example.org/a.png', volume: 100 });
   await p.evaluate(() => window.__flimmer.cmd('pause'));
   await p.waitForTimeout(400);
   assert.equal(await p.evaluate(() => window.pausiert), true);

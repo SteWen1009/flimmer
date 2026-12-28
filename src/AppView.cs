@@ -37,6 +37,9 @@ namespace Flimmer
         internal string Title { get; private set; } = "";
         internal string Artist { get; private set; } = "";
         internal string Art { get; private set; } = "";
+        internal int Volume { get; private set; } = 100;
+        private DateTime lastCommand = DateTime.MinValue;
+        private bool inBackground;
         internal bool Editing { get; private set; }
         internal bool IsTv => Info.Nav == "tv";
         internal PopupPane Popup { get; private set; }
@@ -119,7 +122,10 @@ namespace Flimmer
             switch (m.Str("t"))
             {
                 case "media":
+                    if (Info.Music && Playing && !m.Bool("playing") && (DateTime.UtcNow - lastCommand).TotalSeconds > 5 && inBackground)
+                        Log.Write(Info.Id + " hat pausiert, ohne dass Flimmer es wollte. Sichtbar: " + Controller.IsVisible);
                     Playing = m.Bool("playing");
+                    Volume = (int)Math.Max(0, Math.Min(100, m.Num("volume", 100)));
                     Title = Cut(m.Str("title"), 200);
                     Artist = Cut(m.Str("artist"), 200);
                     Art = m.Str("art").StartsWith("https://", StringComparison.Ordinal) ? Cut(m.Str("art"), 1000) : "";
@@ -204,7 +210,13 @@ namespace Flimmer
         {
             if (Core == null || Disposed) return;
             if (cmd != "play" && cmd != "pause" && cmd != "nexttrack" && cmd != "previoustrack") return;
+            lastCommand = DateTime.UtcNow;
             Core.ExecuteScriptAsync("window.__flimmer&&window.__flimmer.cmd('" + cmd + "')");
+        }
+
+        internal void ChangeVolume(bool up)
+        {
+            if (Core != null && !Disposed) Core.ExecuteScriptAsync("window.__flimmer&&window.__flimmer.changeVolume(" + (up ? "0.05" : "-0.05") + ")");
         }
 
         /// <summary>Zeigt kurz, mit welchen Tasten man die App wieder verlässt.</summary>
@@ -217,6 +229,7 @@ namespace Flimmer
         {
             if (!IsTv && Math.Abs(Controller.ZoomFactor - Settings.Zoom) > 0.001) Controller.ZoomFactor = Settings.Zoom;
             Core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Normal;
+            inBackground = false;
             Visible = true;
             Panel.BringToFront();
             Popup?.Panel.BringToFront();
@@ -225,6 +238,10 @@ namespace Flimmer
         internal async void Leave()
         {
             if (Core == null || Disposed) return;
+            // Musik-Apps bleiben für die Seite sichtbar (unter dem Startbildschirm). Gilt sie als
+            // versteckt, bremst der Browser sie aus und die Wiedergabe kann einfach stehen bleiben.
+            Visible = Info.Music;
+            inBackground = true;
             try
             {
                 if (!Info.Music) await Core.ExecuteScriptAsync("window.__flimmer&&window.__flimmer.leave()");

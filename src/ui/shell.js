@@ -18,7 +18,7 @@ const DEFAULTS = {
   last: DEFAULT_PINS[0],
   opened: 0,               // wie oft schon etwas geöffnet wurde (für den Tasten-Hinweis)
   settings: {
-    sound: true, volume: 60, youtube: 'tv', arrows: true, pauseMusic: true,
+    sound: true, volume: 60, youtubeView: 'auto', arrows: true, pauseMusic: true,
     zoom: 100, fullscreen: true,
   },
 };
@@ -50,6 +50,8 @@ const save = () => send({ t: 'save', state });
 function load(saved) {
   if (saved && saved.v === 1) {
     state = { ...structuredClone(DEFAULTS), ...saved, settings: { ...DEFAULTS.settings, ...saved.settings } };
+    if (state.settings.youtube === 'web') state.settings.youtubeView = 'web';
+    delete state.settings.youtube;
   }
   state.own = (state.own || []).filter((a) => a && a.id && a.name && /^https?:/.test(a.url));
   state.pinned = (state.pinned || []).filter((id) => find(id));
@@ -101,7 +103,8 @@ function keys(...pairs) {
 
 // Startbildschirm ---------------------------------------------------------
 
-const U = () => Math.min(innerWidth / 100, innerHeight * 1.7778 / 100);
+// Muss zu --u in shell.css passen
+const U = () => { const w = innerWidth / 100, h = innerHeight / 100; return Math.min(1.7778 * h, Math.max(w, Math.min(1.9 * w, 1.2 * h))); };
 
 function buildRow() {
   const row = $('#row');
@@ -250,9 +253,19 @@ function media(cmd) {
 
 // Öffnen und Zurückkommen ----------------------------------------------------
 
+// YouTube: Die Fernseh-Ansicht gibt es nur im Breitformat. In schmalen oder hohen Fenstern
+// nimmt „Automatisch“ die normale Webseite, die sich jeder Form anpasst.
+let ytOpened = null;
+function youtubeAsWeb() {
+  const want = state.settings.youtubeView;
+  if (isRunning('youtube') && ytOpened && ytOpened.want === want) return ytOpened.web;
+  const web = want === 'web' || (want === 'auto' && innerWidth / innerHeight < 1.45);
+  ytOpened = { want, web };
+  return web;
+}
+
 function launchInfo(app) {
-  const s = state.settings;
-  const web = app.id === 'youtube' && s.youtube === 'web';
+  const web = app.id === 'youtube' && youtubeAsWeb();
   return {
     id: app.id,
     url: web ? app.webUrl : app.url,
@@ -451,7 +464,7 @@ function buildSettings() {
     option({ title: 'Lautstärke der Töne', value: () => `${s.volume} %`, step: vol, run: () => vol(s.volume >= 100 ? -9 : 1) }),
     toggle('Pfeiltasten in Apps', 'Netflix, Twitch und andere Webseiten mit den Pfeiltasten bedienen', 'arrows'),
     el('h2', {}, 'Wiedergabe'),
-    choice('YouTube', 'Fernseh-Ansicht wie auf Konsole und Apple TV, oder die normale Webseite', 'youtube', [['tv', 'Fernseh-Ansicht'], ['web', 'Webseite']]),
+    choice('YouTube', 'Automatisch: Fernseh-Ansicht im Breitbild, Webseite in schmalen und hohen Fenstern', 'youtubeView', [['auto', 'Automatisch'], ['tv', 'Fernseh-Ansicht'], ['web', 'Webseite']]),
     toggle('Musik pausieren, wenn ein Video läuft', '', 'pauseMusic'),
     choice('Größe in Apps', 'Größer ist angenehmer, wenn du weiter weg sitzt', 'zoom', [[100, '100 %'], [110, '110 %'], [125, '125 %'], [150, '150 %']]),
     el('h2', {}, 'Fenster'),

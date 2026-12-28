@@ -54,6 +54,26 @@ namespace Flimmer
         internal static bool Fullscreen => S.Bool("fullscreen", true);
         internal static double Zoom => Math.Max(50, Math.Min(200, S.Num("zoom", 100))) / 100.0;
 
+        // Fenster ---------------------------------------------------------------
+
+        private static readonly string WindowPath = Path.Combine(Program.DataDir, "fenster.txt");
+
+        internal static System.Drawing.Rectangle LoadWindow()
+        {
+            try
+            {
+                var p = Array.ConvertAll(File.ReadAllText(WindowPath).Split(','), int.Parse);
+                return new System.Drawing.Rectangle(p[0], p[1], p[2], p[3]);
+            }
+            catch (Exception e) when (e is IOException || e is FormatException || e is OverflowException || e is IndexOutOfRangeException || e is UnauthorizedAccessException) { return System.Drawing.Rectangle.Empty; }
+        }
+
+        internal static void SaveWindow(System.Drawing.Rectangle r)
+        {
+            try { Directory.CreateDirectory(Program.DataDir); File.WriteAllText(WindowPath, r.X + "," + r.Y + "," + r.Width + "," + r.Height); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Log.Write(e); }
+        }
+
         // Autostart ------------------------------------------------------------
 
         private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";

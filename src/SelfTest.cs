@@ -167,6 +167,51 @@ namespace Flimmer
                 await Task.Delay(300);
             }
 
+            // Musik im Hintergrund: Die Seite muss sichtbar gelten und ungebremst weiterlaufen
+            AppInfo Info(string id, string nav, string url = null)
+            {
+                var a = apps.First(x => x.Str("id") == id);
+                return new AppInfo { Id = id, Url = url ?? a.Str("url"), Nav = nav, Player = a.Str("player"), Music = a.Bool("music") };
+            }
+            form.Open(Info("spotify", "web"));
+            await Until(() => form.Current != null, 15000);
+            var music = form.Current;
+            await Eval(music, "window.__takt=0;setInterval(()=>window.__takt++,100);window.__weg=0;document.addEventListener('visibilitychange',()=>window.__weg++);1");
+            form.Home();
+            await Task.Delay(45000);
+            var beat = await Eval(music, "document.visibilityState+' '+window.__takt+' '+window.__weg");
+            var bits = beat.Split(' ');
+            Check("Spotify läuft im Hintergrund ungebremst", bits[0] == "visible" && int.Parse(bits[1]) > 380 && bits[2] == "0", beat);
+            Screenshot("80-start-mit-spotify-schirm");
+            form.CloseApp("spotify");
+
+            // Verschiedene Fensterformen
+            var full = form.Bounds;
+            foreach (var size in new[] { new Size(480, 760), new Size(720, 1280), new Size(1280, 1400), new Size(1600, 900) })
+            {
+                var name = size.Width + "x" + size.Height;
+                form.Bounds = new Rectangle(0, 0, size.Width, size.Height);
+                await Task.Delay(700);
+                await Shot(form.Shell, "81-start-" + name);
+                form.Open(Info("youtube", "web", "https://www.youtube.com/"));
+                await Until(() => form.Current != null, 15000);
+                await Task.Delay(4000);
+                form.ToggleBar();
+                await Task.Delay(900);
+                await Shot(form.Current, "82-youtube-seite-" + name);
+                await Shot(form.Bar, "83-menue-" + name);
+                form.CloseApp("youtube");
+                form.Open(Info("youtube", "tv"));
+                await Until(() => form.Current != null, 15000);
+                await Task.Delay(7000);
+                var loud = await Eval(form.Current, "for(let i=0;i<6;i++)window.__flimmer.changeVolume(-0.05);window.__flimmer.getVolume()");
+                await Task.Delay(500);
+                await Shot(form.Current, "84-youtube-tv-" + name);
+                if (size.Width == 480) Check("Lautstärke in der Fernseh-Ansicht", loud == "70", loud);
+                form.CloseApp("youtube");
+            }
+            form.Bounds = full;
+
             var update = await Updater.CheckAsync();
             Check("Update-Abfrage", update.State != "", update.State + " " + update.Version, false);
         }

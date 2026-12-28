@@ -18,6 +18,7 @@ Windows zeigt beim ersten Start eventuell „Der Computer wurde durch Windows ge
 | F2 oder Pos1 | | zum Startbildschirm, die App bleibt offen |
 | F4 | offene App schließen | App schließen und zum Startbildschirm |
 | M / Rechtsklick | Optionen | |
+| + / - | | Lautstärke in der Fernseh-Ansicht von YouTube |
 | F5 | | neu laden |
 | F11 | Vollbild oder Fenster | Vollbild oder Fenster |
 

@@ -21,6 +21,7 @@ namespace Flimmer
         private bool barOpen, barReady, fullscreen, videoFullscreen;
         private Rectangle windowBounds;
         private Timer updateTimer;
+        private int barHeight;
 
         internal MainForm(string testDir)
         {
@@ -31,12 +32,15 @@ namespace Flimmer
             AutoScaleMode = AutoScaleMode.None;
             StartPosition = FormStartPosition.Manual;
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-            MinimumSize = new Size(800, 500);
+            MinimumSize = new Size(380, 420);
             Settings.Load();
 
             var area = Screen.FromPoint(Cursor.Position).WorkingArea;
             var w = Math.Min(area.Width * 3 / 4, area.Height * 3 / 4 * 16 / 9);
             windowBounds = new Rectangle(area.X + (area.Width - w) / 2, area.Y + (area.Height - w * 9 / 16) / 2, w, w * 9 / 16);
+            // Letzte Fenstergröße und -position wiederherstellen, wenn der Bildschirm noch da ist
+            var saved = Settings.LoadWindow();
+            if (saved.Width >= MinimumSize.Width && Screen.AllScreens.Any(s => Rectangle.Intersect(s.WorkingArea, saved).Width > 200)) windowBounds = saved;
             Bounds = windowBounds;
             SetFullscreen(Settings.Fullscreen);
         }
@@ -95,6 +99,7 @@ namespace Flimmer
                 case "save": Save(m.Obj("state")); break;
                 case "open": var info = AppInfo.From(m.Obj("app") ?? new Dictionary<string, object>()); if (info != null) Open(info); break;
                 case "cancelOpen": opening = null; break;
+                case "volume": if (apps.TryGetValue(m.Str("id"), out var loud)) loud.ChangeVolume(m.Bool("up")); break;
                 case "media": if (apps.TryGetValue(m.Str("id"), out var a)) a.Media(m.Str("cmd")); break;
                 case "closeApp": CloseApp(m.Str("id")); break;
                 case "quit": Close(); break;
@@ -166,7 +171,7 @@ namespace Flimmer
         {
             bar.Send(new
             {
-                t = "bar", open = open || barOpen, state = Settings.State, current = current?.Info.Id,
+                t = "bar", open = open || barOpen, state = Settings.State, current = current?.Info.Id, volume = current?.Volume ?? 100,
                 apps = apps.Values.Select(v => new { id = v.Info.Id, playing = v.Playing, title = v.Title, artist = v.Artist, art = v.Art, icon = Icons.Stamp(v.Info.Id), own = Icons.IsOwn(v.Info.Id) }).ToArray(),
             });
         }
@@ -214,7 +219,7 @@ namespace Flimmer
         private void Show(AppView view)
         {
             opening = null;
-            if (current != null && current != view) { current.Leave(); current.Visible = false; }
+            if (current != null && current != view) current.Leave();
             current = view;
             view.Enter();
             HideBar();
@@ -234,7 +239,7 @@ namespace Flimmer
             shell.Visible = true;
             shell.Panel.BringToFront();
             current = null;
-            if (from != null) { from.Leave(); from.Visible = false; }
+            if (from != null) from.Leave();
             VideoFullscreen(false);
             shell.Send(new { t = "home", id, message = error });
             shell.Focus();
@@ -323,6 +328,7 @@ namespace Flimmer
             switch (m.Str("t"))
             {
                 case "barReady": barReady = true; break;
+                case "barHeight": barHeight = (int)m.Num("px", 0); Arrange(); break;
                 case "goHome": Home(); break;
                 case "closeBar": HideBar(); current?.Focus(); break;
                 case "reload": HideBar(); current?.Core.Reload(); current?.Focus(); break;
@@ -408,7 +414,9 @@ namespace Flimmer
             var size = ClientSize;
             if (size.Width < 1 || size.Height < 1) return;
             foreach (var p in new WebPane[] { shell }.Concat(apps.Values)) p.Panel.Bounds = new Rectangle(Point.Empty, size);
-            var h = size.Width / 10;
+            // Das Schnellmenü meldet, wie hoch es bei dieser Fensterbreite sein muss.
+            var scale = bar.Controller?.RasterizationScale ?? 1;
+            var h = Math.Min(size.Height * 2 / 3, Math.Max(barHeight == 0 ? size.Width / 10 : 0, (int)Math.Ceiling(barHeight * scale)));
             bar.Panel.Bounds = new Rectangle(0, size.Height - h, size.Width, h);
         }
 
@@ -450,6 +458,7 @@ namespace Flimmer
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             base.OnFormClosing(e);
+            if (testDir == null) Settings.SaveWindow(fullscreen ? windowBounds : WindowState == FormWindowState.Normal ? Bounds : RestoreBounds);
             foreach (var v in apps.Values.ToArray()) v.Dispose();
             apps.Clear();
             bar.Dispose();
