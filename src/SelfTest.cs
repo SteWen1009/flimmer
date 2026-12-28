@@ -199,6 +199,16 @@ namespace Flimmer
                 form.ToggleBar();
                 await Task.Delay(900);
                 await Shot(form.Current, "82-youtube-seite-" + name);
+                if (size.Width == 1600)
+                {
+                    form.ToggleBar();
+                    form.Current.Core.Navigate("https://www.youtube.com/results?search_query=blender+open+movie");
+                    await Task.Delay(6000);
+                    foreach (var k in new[] { "ArrowDown", "ArrowDown", "ArrowRight" }) { form.Current.PressKey(k); await Task.Delay(600); }
+                    await Shot(form.Current, "85-youtube-pfeile");
+                    form.ToggleBar();
+                    await Task.Delay(600);
+                }
                 await Shot(form.Bar, "83-menue-" + name);
                 form.CloseApp("youtube");
                 form.Open(Info("youtube", "tv"));

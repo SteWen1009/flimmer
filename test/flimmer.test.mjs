@@ -105,26 +105,20 @@ test('Einstellungen ändern sich mit Enter und Pfeilen', async () => {
   assert.equal((await p.saved()).settings.sound, false);
   await p.press('ArrowDown', 'ArrowRight');
   assert.equal((await p.saved()).settings.volume, 70);
-  await p.press('ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowRight');
-  assert.equal((await p.saved()).settings.youtubeView, 'web');
+  await p.press('ArrowDown', 'ArrowDown', 'ArrowRight');
+  assert.equal((await p.saved()).settings.youtubeView, 'tv');
   await p.press('Escape', 'ArrowDown', 'ArrowRight', 'ArrowRight', 'Enter');
-  assert.equal((await p.sent('open'))[0].app.url, 'https://www.youtube.com/');
+  assert.equal((await p.sent('open'))[0].app.url, 'https://www.youtube.com/tv');
 });
 
-test('YouTube: TV-Ansicht im Breitbild, Webseite im Hochformat, offen bleibt offen', async () => {
-  const last = async (p) => (await p.sent('open')).at(-1).app;
-  const p = await shell({ v: 1, last: 'youtube', settings: { youtube: 'tv' } });
-  await p.press('Enter');
-  assert.equal((await last(p)).nav, 'tv');
-  await p.recv({ t: 'running', apps: [{ id: 'youtube' }] });
-  await p.recv({ t: 'home', id: 'youtube' });
-  await p.setViewportSize({ width: 700, height: 1000 });
-  await p.press('Enter');
-  assert.equal((await last(p)).nav, 'tv');
-  await p.recv({ t: 'running', apps: [] });
-  await p.recv({ t: 'home', id: 'youtube' });
-  await p.press('Enter');
-  assert.equal((await last(p)).url, 'https://www.youtube.com/');
+test('YouTube öffnet immer als Webseite, auch mit alten Einstellungen', async () => {
+  for (const settings of [undefined, { youtube: 'tv' }, { youtubeView: 'auto' }]) {
+    const p = await shell({ v: 1, last: 'youtube', settings });
+    await p.press('Enter');
+    const { app } = (await p.sent('open')).at(-1);
+    assert.equal(app.url, 'https://www.youtube.com/');
+    assert.equal(app.nav, 'web');
+  }
 });
 
 test('Jede Fensterform: nichts ragt hinaus, Schrift bleibt lesbar', async () => {

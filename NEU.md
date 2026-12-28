@@ -1,4 +1,2 @@
-- YouTube: Lautstärke mit + und -, im Schnellmenü (F1) oder oben am Rand
-- Spotify wird im Hintergrund nicht mehr gebremst
-- Passt sich jeder Fensterform an, YouTube nimmt im Hochformat die Webseite
-- Merkt sich Größe und Position des Fensters
+- YouTube öffnet immer als normale Webseite, mit eigenem Lautstärkeregler
+- Leiste am oberen Rand bleibt einzeilig

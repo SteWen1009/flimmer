@@ -18,7 +18,7 @@ const DEFAULTS = {
   last: DEFAULT_PINS[0],
   opened: 0,               // wie oft schon etwas geöffnet wurde (für den Tasten-Hinweis)
   settings: {
-    sound: true, volume: 60, youtubeView: 'auto', arrows: true, pauseMusic: true,
+    sound: true, volume: 60, youtubeView: 'web', arrows: true, pauseMusic: true,
     zoom: 100, fullscreen: true,
   },
 };
@@ -50,7 +50,7 @@ const save = () => send({ t: 'save', state });
 function load(saved) {
   if (saved && saved.v === 1) {
     state = { ...structuredClone(DEFAULTS), ...saved, settings: { ...DEFAULTS.settings, ...saved.settings } };
-    if (state.settings.youtube === 'web') state.settings.youtubeView = 'web';
+    if (state.settings.youtubeView === 'auto') state.settings.youtubeView = 'web';
     delete state.settings.youtube;
   }
   state.own = (state.own || []).filter((a) => a && a.id && a.name && /^https?:/.test(a.url));
@@ -253,19 +253,8 @@ function media(cmd) {
 
 // Öffnen und Zurückkommen ----------------------------------------------------
 
-// YouTube: Die Fernseh-Ansicht gibt es nur im Breitformat. In schmalen oder hohen Fenstern
-// nimmt „Automatisch“ die normale Webseite, die sich jeder Form anpasst.
-let ytOpened = null;
-function youtubeAsWeb() {
-  const want = state.settings.youtubeView;
-  if (isRunning('youtube') && ytOpened && ytOpened.want === want) return ytOpened.web;
-  const web = want === 'web' || (want === 'auto' && innerWidth / innerHeight < 1.45);
-  ytOpened = { want, web };
-  return web;
-}
-
 function launchInfo(app) {
-  const web = app.id === 'youtube' && youtubeAsWeb();
+  const web = app.id === 'youtube' && state.settings.youtubeView !== 'tv';
   return {
     id: app.id,
     url: web ? app.webUrl : app.url,
@@ -464,7 +453,7 @@ function buildSettings() {
     option({ title: 'Lautstärke der Töne', value: () => `${s.volume} %`, step: vol, run: () => vol(s.volume >= 100 ? -9 : 1) }),
     toggle('Pfeiltasten in Apps', 'Netflix, Twitch und andere Webseiten mit den Pfeiltasten bedienen', 'arrows'),
     el('h2', {}, 'Wiedergabe'),
-    choice('YouTube', 'Automatisch: Fernseh-Ansicht im Breitbild, Webseite in schmalen und hohen Fenstern', 'youtubeView', [['auto', 'Automatisch'], ['tv', 'Fernseh-Ansicht'], ['web', 'Webseite']]),
+    choice('YouTube', 'Normale Webseite, oder die Fernseh-Ansicht wie auf der Konsole (nur fürs Breitbild)', 'youtubeView', [['web', 'Webseite'], ['tv', 'Fernseh-Ansicht']]),
     toggle('Musik pausieren, wenn ein Video läuft', '', 'pauseMusic'),
     choice('Größe in Apps', 'Größer ist angenehmer, wenn du weiter weg sitzt', 'zoom', [[100, '100 %'], [110, '110 %'], [125, '125 %'], [150, '150 %']]),
     el('h2', {}, 'Fenster'),
