@@ -7,7 +7,7 @@
 
   const CSS = `
     :host { all: initial; position: fixed; inset: 0 0 auto 0; margin: 0; padding: 0; border: 0; width: 100%; height: 0; background: none; overflow: visible; z-index: 2147483647; }
-    div { position: absolute; top: 0; left: 50%; display: flex; align-items: center; flex-wrap: wrap; justify-content: center; max-width: 94vw; box-sizing: border-box; gap: 6px; padding: 8px; border-radius: 0 0 18px 18px;
+    div { position: absolute; top: 0; left: 50%; display: flex; align-items: center; flex-wrap: wrap; justify-content: center; width: max-content; max-width: 94vw; box-sizing: border-box; gap: 6px; padding: 8px; border-radius: 0 0 18px 18px;
       background: #0d100e; box-shadow: 0 10px 40px rgba(0,0,0,.6); font: 500 16px/1.2 'Segoe UI', sans-serif; color: #f0f3ee;
       transform: translate(-50%, -110%); opacity: 0; transition: transform .2s cubic-bezier(.2,.8,.2,1), opacity .15s linear; pointer-events: none; white-space: nowrap; }
     div.on { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
