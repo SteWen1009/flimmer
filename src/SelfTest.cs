@@ -41,7 +41,7 @@ namespace Flimmer
 
         private static async Task<string> Eval(WebPane p, string js)
         {
-            var args = new Dictionary<string, object> { ["expression"] = js, ["awaitPromise"] = true, ["returnByValue"] = true };
+            var args = new Dictionary<string, object> { ["expression"] = js, ["awaitPromise"] = true, ["returnByValue"] = true, ["userGesture"] = true };
             var r = Json.Read(await p.Core.CallDevToolsProtocolMethodAsync("Runtime.evaluate", Json.Write(args)));
             var v = r.Obj("result");
             return v != null && v.TryGetValue("value", out var x) ? Convert.ToString(x) : Json.Write(r);
@@ -86,9 +86,15 @@ namespace Flimmer
             var v = form.Current;
             await Eval(v, film);
             await Task.Delay(1500);
+            const string full = "document.querySelector('video').requestFullscreen().then(()=>'geht',e=>String(e))";
+            Check("Diagnose vorne", true, await Eval(v, "JSON.stringify({kann:window.__flimmer.canMini(),fenster:innerWidth+'x'+innerHeight,video:(r=>r.width+'x'+r.height)(document.querySelector('video').getBoundingClientRect()),bereit:document.querySelector('video').readyState,dauer:String(document.querySelector('video').duration),stumm:document.querySelector('video').muted,aktiv:navigator.userActivation.isActive,erlaubt:document.fullscreenEnabled})"), false);
+            Check("Diagnose Vollbild vorne", true, await Eval(v, full), false);
+            await Eval(v, "document.exitFullscreen().then(()=>1,()=>0)");
+            await Task.Delay(500);
             SendKeys.SendWait("{F2}");
             await Until(() => form.Mini == v, 5000);
             await Task.Delay(1500);
+            if (form.Mini != v) Check("Diagnose Vollbild hinten", true, await Eval(v, "document.querySelector('video').play().catch(()=>{}),window.__flimmer.canMini()+' '+document.visibilityState") + " " + await Eval(v, full), false);
             Check("Mini-Player nach F2", form.Mini == v && form.Current == null && v.Panel.Width < form.ClientSize.Width / 2, v.Panel.Bounds.ToString());
             var t1 = await Eval(v, "document.querySelector('video').paused+' '+document.visibilityState+' '+(document.fullscreenElement||{}).tagName");
             Check("Video läuft im Mini-Player", t1 == "False visible VIDEO" || t1 == "false visible VIDEO", t1);
@@ -185,6 +191,7 @@ namespace Flimmer
             var apps = ((object[])catalog["a"]).Cast<Dictionary<string, object>>().ToArray();
             Check("App-Katalog", apps.Length > 20, apps.Length);
 
+            if (Environment.GetEnvironmentVariable("FLIMMER_TEIL") == "mini") { await Task.Delay(3000); await MiniPlayer(apps); return; }
             await Task.Delay(1500);
             await Until(() => Icons.Stamp("netflix") > 0 && Icons.Stamp("spotify") > 0 && Icons.Stamp("twitch") > 0, 25000);
             await Task.Delay(1500);

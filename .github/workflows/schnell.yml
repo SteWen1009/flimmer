@@ -1,0 +1,35 @@
+name: Schnelltest
+
+# Nur ein Teil des Probelaufs, für die Fehlersuche: Zweig "schnell" pushen.
+on:
+  push:
+    branches: [schnell]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: dotnet build src/Flimmer.csproj -c Release -o out
+      - name: Probelauf
+        shell: pwsh
+        env:
+          FLIMMER_TEIL: mini
+        run: |
+          $p = Start-Process -FilePath "out\Flimmer.exe" -ArgumentList "--selftest","$PWD\probe" -PassThru
+          if (-not $p.WaitForExit(420000)) { $p.Kill(); throw "hängt" }
+      - name: Bilder ablegen
+        if: always()
+        shell: pwsh
+        run: |
+          cd probe
+          git init -q -b probe-schnell
+          git config user.name "Flimmer Probelauf"
+          git config user.email "probelauf@users.noreply.github.com"
+          git add -A
+          git commit -qm "Schnelltest ${{ github.sha }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" probe-schnell
