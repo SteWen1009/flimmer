@@ -21,4 +21,5 @@ jobs:
         run: |
           jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs" --jq '[.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | "\(.name) \(.conclusion)"] | join(",")')
           echo "Not finished: $jobs"
-          if [ "$jobs" = "Mac cancelled" ]; then gh run rerun "$RUN" --failed -R "$GITHUB_REPOSITORY"; fi
+          newest=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?branch=main&per_page=1" --jq '.workflow_runs[0].id')
+          if [ "$jobs" = "Mac cancelled" ] && [ "$newest" = "$RUN" ]; then gh run rerun "$RUN" --failed -R "$GITHUB_REPOSITORY"; fi
