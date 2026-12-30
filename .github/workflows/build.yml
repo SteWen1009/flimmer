@@ -3,7 +3,7 @@ name: Build
 on:
   push:
     branches: [main]
-    paths-ignore: ['.github/workflows/update.yml', '.github/workflows/retry.yml', '.github/ISSUE_TEMPLATE/**', '**.md', 'docs/**', 'LICENSE']
+    paths-ignore: ['.github/workflows/update.yml', '.github/workflows/retry.yml', '.github/workflows/release.yml', '.github/ISSUE_TEMPLATE/**', '**.md', 'docs/**', 'LICENSE']
   pull_request:
   workflow_dispatch:
 
@@ -100,4 +100,6 @@ jobs:
           v=$(tr -d '[:space:]' < version.txt)
           if gh release view "v$v" > /dev/null 2>&1; then echo "Version $v already exists."; exit 0; fi
           ls -l ready
-          gh release create "v$v" ready/Flimmer.exe ready/Flimmer.dmg --target "$GITHUB_SHA" --title "Flimmer $v" --notes-file NEWS.md
+          publish() { gh release create "v$v" ready/Flimmer.exe ready/Flimmer.dmg --target "$1" --title "Flimmer $v" --notes-file NEWS.md; }
+          # GitHub refuses an older commit once the workflows on main have changed
+          publish "$GITHUB_SHA" || publish main

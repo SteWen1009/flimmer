@@ -1,0 +1,34 @@
+name: Release a finished build
+
+# If only publishing failed, the finished files of that run are released here without building again.
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Id of the finished Build run
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: ${{ inputs.run }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - name: The app must not have changed since that build
+        run: |
+          read -r sha branch event < <(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq '"\(.head_sha) \(.head_branch) \(.event)"')
+          [ "$branch $event" = "main push" ]
+          git diff --exit-code --stat "$sha" HEAD -- app windows mac brand version.txt NEWS.md
+      - uses: actions/download-artifact@v5
+        with: { path: ready, merge-multiple: true, run-id: '${{ inputs.run }}', github-token: '${{ github.token }}' }
+      - run: |
+          v=$(tr -d '[:space:]' < version.txt)
+          ls -l ready
+          gh release create "v$v" ready/Flimmer.exe ready/Flimmer.dmg --target "$(git rev-parse HEAD)" --title "Flimmer $v" --notes-file NEWS.md
