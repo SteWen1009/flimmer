@@ -1,2 +1,2 @@
-- Großes Cover: Klick aufs Cover oder daneben schließt es wieder
-- Knöpfe bleiben nach dem Drücken nicht mehr markiert
+- Großes Cover: Das Licht nimmt jetzt die kräftigste Farbe vom Cover statt einer braunen Mischung
+- Das Licht leuchtet etwas heller und läuft am Rand weicher aus

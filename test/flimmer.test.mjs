@@ -243,6 +243,24 @@ test('Großes Cover: öffnet per Klick, zeigt Titel und Farbe, Esc führt zurüc
   assert.deepEqual(p.errors, []);
 });
 
+test('Lichtfarbe: kräftigster Ton gewinnt, Schwarz-Weiß bleibt neutral', async () => {
+  const p = await shell();
+  // Flächen in Prozent, wie sie auf einem Cover vorkommen
+  const light = (...parts) => p.evaluate(async (parts) => {
+    const { strongest } = await import('./cover.js');
+    const px = parts.flatMap(([share, r, g, b]) => Array.from({ length: share * 10 }, () => [r, g, b, 255]).flat());
+    return strongest(px).match(/\d+/g).map(Number);
+  }, parts);
+  const bunt = await light([45, 225, 222, 220], [15, 0, 0, 0], [20, 245, 200, 40], [10, 235, 95, 150], [10, 0, 160, 180]);
+  assert.ok(bunt[0] > 200 && bunt[1] > 140 && bunt[2] < 80, 'gelb statt braun: ' + bunt);
+  const dunkel = await light([95, 10, 10, 12], [5, 90, 16, 32]);
+  assert.ok(dunkel[0] >= 200 && dunkel[1] < 60, 'dunkles Rot leuchtet: ' + dunkel);
+  for (const g of [await light([60, 220, 220, 220], [40, 20, 20, 20]), await light([100, 0, 0, 0]), await light([100, 255, 255, 255])]) {
+    assert.deepEqual(g, [160, 160, 160]);
+  }
+  assert.deepEqual(p.errors, []);
+});
+
 test('Großes Cover: Knöpfe bleiben nicht markiert, Klick daneben schließt', async () => {
   const p = await shell();
   const view = () => p.evaluate(() => document.body.dataset.view);

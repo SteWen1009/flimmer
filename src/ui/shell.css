@@ -55,13 +55,23 @@ button, input { font: inherit; color: inherit; background: none; border: 0; padd
   height: calc(var(--u) * 84);
   margin: calc(var(--u) * -42) 0 0 calc(var(--u) * -65);
   transform: translate(var(--lx, 30vw), var(--ly, 50vh));
-  background: radial-gradient(closest-side, var(--light), transparent);
+  /* Weich auslaufend, damit am Rand des Lichts keine Kante zu sehen ist */
+  background: radial-gradient(closest-side,
+    color-mix(in srgb, var(--light) 100%, transparent) 0%,
+    color-mix(in srgb, var(--light) 96%, transparent) 12%,
+    color-mix(in srgb, var(--light) 85%, transparent) 25%,
+    color-mix(in srgb, var(--light) 68%, transparent) 38%,
+    color-mix(in srgb, var(--light) 50%, transparent) 50%,
+    color-mix(in srgb, var(--light) 32%, transparent) 62%,
+    color-mix(in srgb, var(--light) 16%, transparent) 74%,
+    color-mix(in srgb, var(--light) 5%, transparent) 86%,
+    color-mix(in srgb, var(--light) 0%, transparent) 100%);
   opacity: 0;
   transition: opacity .45s linear, transform .5s var(--ease);
 }
 .light.on { opacity: .34; }
 body:not([data-view='home']) .light.on { opacity: .12; }
-body[data-view='now'] .light.on { opacity: .62; }
+body[data-view='now'] .light.on { opacity: .84; }
 body[data-view='search'] .light.on { opacity: .2; }
 body[data-view='home'][data-zone='top'] .light.on, body[data-view='home'][data-zone='player'] .light.on { opacity: .18; }
 #grain { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .022; mix-blend-mode: screen; }
