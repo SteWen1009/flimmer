@@ -105,31 +105,36 @@ test('Settings change with Enter and arrows', async () => {
   assert.equal((await p.saved()).settings.sound, false);
   await p.press('ArrowDown', 'ArrowRight');
   assert.equal((await p.saved()).settings.volume, 70);
-  await p.press('ArrowDown', 'ArrowDown', 'ArrowRight');
-  assert.equal((await p.saved()).settings.youtubeView, 'tv');
-  await p.press('Escape', 'ArrowDown', 'ArrowRight', 'ArrowRight', 'Enter');
-  assert.equal((await p.sent('open'))[0].app.url, 'https://www.youtube.com/tv');
+  await p.press('ArrowDown', 'ArrowDown', 'Enter');
+  assert.equal((await p.saved()).settings.mini, false);
 });
 
 test('YouTube always opens as a website, even with old settings', async () => {
-  for (const settings of [undefined, { youtube: 'tv' }, { youtubeView: 'auto' }]) {
+  for (const settings of [undefined, { youtube: 'tv' }, { youtubeView: 'tv' }]) {
     const p = await shell({ v: 1, last: 'youtube', settings });
     await p.press('Enter');
     const { app } = (await p.sent('open')).at(-1);
     assert.equal(app.url, 'https://www.youtube.com/');
-    assert.equal(app.nav, 'web');
   }
 });
 
-test('Apple TV starts the Windows app, or the website if you prefer', async () => {
-  const p = await shell({ v: 1, pinned: ['appletv'], last: 'appletv' });
+test('Apple TV always opens as a website, even with old settings', async () => {
+  const p = await shell({ v: 1, pinned: ['appletv'], last: 'appletv', settings: { appleTv: 'app' } });
   await p.press('Enter');
-  assert.equal((await p.sent('open'))[0].app.native, 'AppleInc.AppleTVWin_');
-  await p.recv({ t: 'home', id: 'appletv', message: 'error.notInstalled' });
-  assert.match(await p.textContent('#note'), /^Apple TV ist noch nicht installiert\./);
-  const q = await shell({ v: 1, pinned: ['appletv'], last: 'appletv', settings: { appleTv: 'web' } });
-  await q.press('Enter');
-  assert.equal((await q.sent('open'))[0].app.native, '');
+  const { app } = (await p.sent('open'))[0];
+  assert.equal(app.url, 'https://tv.apple.com/');
+  assert.equal('native' in app, false);
+});
+
+test('Settings end with the maker and links to GitHub', async () => {
+  const p = await shell();
+  await p.click('[data-act=settings]');
+  assert.equal(await p.textContent('.credit b'), 'Created by SteWen1009');
+  assert.match(await p.textContent('.credit small'), /gratis/);
+  await p.click('.credit .btn:last-child');
+  assert.deepEqual((await p.sent('link')).map((m) => m.url), ['https://github.com/SteWen1009/flimmer/issues/new/choose']);
+  for (let i = 0; i < 25; i++) await p.press('ArrowDown');
+  assert.equal(await p.evaluate(() => document.activeElement.closest('.credit') !== null), true, 'reachable with the arrow keys');
 });
 
 test('Catalogue: unique ids, valid addresses, readable text', async () => {
@@ -502,7 +507,6 @@ test('Search: just type, pick a service, open with the search term', async () =>
   await p.press('ArrowRight', 'ArrowRight', 'Enter');
   const { app } = (await p.sent('open')).at(-1);
   assert.equal(app.go, 'https://www.youtube.com/results?search_query=mad%20max%20%26%20co!');
-  assert.equal(app.nav, 'web');
   // Back from the app: home screen, and next time the service comes first
   await p.recv({ t: 'shown', id: 'youtube' });
   await p.recv({ t: 'home', id: 'youtube' });
@@ -543,7 +547,7 @@ test('Search addresses belong to their service', async () => {
   const { CATALOG } = await import('../app/ui/catalog.js');
   const tail = (u) => new URL(u).hostname.split('.').slice(-2).join('.');
   for (const a of CATALOG.filter((x) => x.search)) {
-    assert.equal(tail(a.search.replace('{q}', 'x')), tail(a.webUrl || a.url), a.id);
+    assert.equal(tail(a.search.replace('{q}', 'x')), tail(a.url), a.id);
   }
 });
 

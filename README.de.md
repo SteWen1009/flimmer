@@ -58,7 +58,6 @@ Beide Meldungen kommen, weil Flimmer kein bezahltes Zertifikat hat.
 - **Großes Cover:** Klick auf das Cover unten links. Am Balken ziehst du zu jeder Stelle im Lied. Bei Spotify mit Songtext und dem nächsten Lied.
 - **Suche:** Einfach lostippen und auswählen, wo gesucht wird.
 - **Schnell wechseln:** Strg + Tab halten und durch die offenen Apps springen.
-- **Gekaufte Apple-TV-Filme:** Die Apple-TV-Kachel startet Apples eigene App, ganz ohne Abo.
 - **Eigene Apps:** Jede Webseite lässt sich als Kachel dazulegen.
 
 ## Tasten
@@ -80,8 +79,12 @@ Beide Meldungen kommen, weil Flimmer kein bezahltes Zertifikat hat.
 
 Mit der Maus: In einer App an den oberen Rand fahren, dort erscheinen „Startseite“ und „Schließen“. Ein Xbox-Controller geht auch.
 
+## Wünsche und Fehler
+
+Dir fehlt etwas, oder etwas geht nicht? [Schreib es hier rein](https://github.com/SteWen1009/flimmer/issues/new/choose), gern auf Deutsch. In der [Liste der Wünsche](https://github.com/SteWen1009/flimmer/issues) kannst du anderen einen Daumen nach oben geben, die beliebtesten kommen zuerst dran.
+
 ---
 
-Du willst mitbauen oder deine Sprache ergänzen? [So ist Flimmer aufgebaut](docs/DEVELOPMENT.md) (auf Englisch).
+Flimmer ist gratis. Created by [SteWen1009](https://github.com/SteWen1009). Du willst mitbauen oder deine Sprache ergänzen? [So ist Flimmer aufgebaut](docs/DEVELOPMENT.md) (auf Englisch).
 
 <sub>Flimmer gehört zu keinem der Dienste. Namen und Icons gehören ihren Inhabern, die Icons lädt die App direkt vom jeweiligen Dienst. Abos und Konten brauchst du wie gewohnt.</sub>

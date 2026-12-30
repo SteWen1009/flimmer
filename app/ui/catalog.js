@@ -3,9 +3,6 @@
 //   light / deep  colour of the lit screen (bright and dark)
 //   ink           text colour on it
 //   music         keeps playing when you leave the app
-//   nav           'web'  Flimmer controls the page with the arrow keys
-//                 'tv'   the page has its own TV controls
-//   native        id of the Windows app that is started instead
 //   search        address of the search, {q} stands for the search term
 //                 (without {q} Flimmer types it into the search field of that page)
 //   player        addresses where the arrow keys belong to the video player
@@ -23,14 +20,12 @@ export const CATEGORIES = [
   { id: 'own' },
 ];
 
-const YT_TV_URL = 'https://www.youtube.com/tv';
-
 export const CATALOG = [
   { id: 'netflix', name: 'Netflix', cat: 'video', url: 'https://www.netflix.com/browse', light: '#d4182a', deep: '#4d0410', player: '/watch/', search: 'https://www.netflix.com/search?q={q}' },
   { id: 'disney', name: 'Disney+', cat: 'video', url: 'https://www.disneyplus.com/', light: '#2a8fa8', deep: '#04263f', player: '/play/', search: 'https://www.disneyplus.com/browse/search' },
   { id: 'prime', name: 'Prime Video', cat: 'video', url: 'https://www.primevideo.com/', light: '#2f8df5', deep: '#052a5e', search: 'https://www.primevideo.com/search/?phrase={q}' },
   { id: 'hbomax', name: 'HBO Max', cat: 'video', url: 'https://play.hbomax.com/', light: '#8f7ce8', deep: '#1c1240', player: '/video/watch/', search: 'https://play.hbomax.com/search/result?q={q}' },
-  { id: 'appletv', name: 'Apple TV', cat: 'video', url: 'https://tv.apple.com/', native: 'AppleInc.AppleTVWin_', light: '#e9ecee', deep: '#7d868c', ink: '#0b0d0e' },
+  { id: 'appletv', name: 'Apple TV', cat: 'video', url: 'https://tv.apple.com/', light: '#e9ecee', deep: '#7d868c', ink: '#0b0d0e' },
   { id: 'paramount', name: 'Paramount+', cat: 'video', url: 'https://www.paramountplus.com/', light: '#3f6bff', deep: '#0a1a63', search: 'https://www.paramountplus.com/search/' },
   { id: 'rtl', name: 'RTL+', cat: 'video', url: 'https://plus.rtl.de/', light: '#e8456b', deep: '#3f1064' },
   { id: 'wow', name: 'WOW', cat: 'video', url: 'https://www.wowtv.de/', light: '#4f7dff', deep: '#141a5c' },
@@ -75,7 +70,7 @@ export const CATALOG = [
   { id: 'f1tv', name: 'F1 TV', cat: 'sport', url: 'https://f1tv.formula1.com/', light: '#ff4438', deep: '#6b0a05' },
   { id: 'laola1', name: 'LAOLA1', cat: 'sport', url: 'https://www.laola1.at/', light: '#e5483f', deep: '#560c0c' },
 
-  { id: 'youtube', name: 'YouTube', cat: 'live', url: YT_TV_URL, webUrl: 'https://www.youtube.com/', light: '#ff5a47', deep: '#a3110b', nav: 'tv', player: '/watch', search: 'https://www.youtube.com/results?search_query={q}' },
+  { id: 'youtube', name: 'YouTube', cat: 'live', url: 'https://www.youtube.com/', light: '#ff5a47', deep: '#a3110b', player: '/watch', search: 'https://www.youtube.com/results?search_query={q}' },
   { id: 'twitch', name: 'Twitch', cat: 'live', url: 'https://www.twitch.tv/', light: '#a56bff', deep: '#36127a', search: 'https://www.twitch.tv/search?term={q}' },
   { id: 'kick', name: 'Kick', cat: 'live', url: 'https://kick.com/', light: '#6df24a', deep: '#1c6b10', ink: '#051503', search: 'https://kick.com/search?query={q}' },
   { id: 'tiktok', name: 'TikTok', cat: 'live', url: 'https://www.tiktok.com/', light: '#4fe3e0', deep: '#7a1038', ink: '#041414', search: 'https://www.tiktok.com/search?q={q}' },

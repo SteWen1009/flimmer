@@ -2,13 +2,13 @@ import Cocoa
 import WebKit
 
 struct AppInfo {
-    var id = "", url = URL(string: "about:blank")!, nav = "web", player = "", native = "", fill = ""
+    var id = "", url = URL(string: "about:blank")!, player = "", fill = ""
     var go: URL?
     var music = false, hint = false
 
     init?(_ d: Obj) {
         guard d.str("id") != "", let u = URL(string: d.str("url")), u.scheme == "https" || u.scheme == "http", u.host != nil else { return nil }
-        id = d.str("id"); url = u; nav = d.str("nav"); player = d.str("player"); native = d.str("native")
+        id = d.str("id"); url = u; player = d.str("player")
         music = d.bool("music"); hint = d.bool("hint")
         // Search results: only on the service's own site
         if let g = URL(string: d.str("go")), g.scheme == "https", AppInfo.sameSite(g.host, u.host) { go = g; fill = d.str("fill") }
@@ -22,9 +22,6 @@ struct AppInfo {
 
 /// An open app: Netflix, Spotify and so on.
 @MainActor final class AppView: WebPane {
-    // YouTube serves the TV view only to devices that identify as a TV.
-    private static let tvAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Cobalt/27.lts.3.1040976-gold (unlike Gecko) v8/13.8.258.54-jit gles Starboard/18, Flimmer_DESKTOP_x8664_2026/1.0 (Flimmer, Mac) at.wenzi.flimmer/1.0"
-
     let info: AppInfo
     private(set) var playing = false, title = "", artist = "", art = "", duration = 0, seek = false, editing = false
     private(set) var httpStatus = 0, navError = ""
@@ -43,7 +40,6 @@ struct AppInfo {
 
     init(_ i: AppInfo) { info = i }
 
-    var isTv: Bool { info.nav == "tv" }
     /// Position in the song or video, keeps counting since the page's last report.
     var now: Double { position + (playing ? Date().timeIntervalSince(positionAt) : 0) }
 
@@ -52,8 +48,7 @@ struct AppInfo {
         let c = WebPane.configuration()
         create(in: root, c)
         scripts()
-        if isTv { web.customUserAgent = AppView.tvAgent }
-        web.pageZoom = isTv ? 1 : Settings.zoom
+        web.pageZoom = Settings.zoom
         web.load(URLRequest(url: info.go ?? info.url))
     }
 
@@ -66,12 +61,11 @@ struct AppInfo {
         add(Paths.text("inject/media.js").replacingOccurrences(of: "/*PLAYER*/", with: player))
         add(Paths.text("inject/leave.js").replacingOccurrences(of: "/*WORDS*/['Home', 'Close', 'Quick menu']/*END*/", with: Lang.bar))
         if info.id == "spotify" { add(Paths.text("inject/spotify.js")) }
-        if isTv { add(Paths.text("inject/tv.js")) }
-        else if Settings.arrows { add(Paths.text("inject/nav.js").replacingOccurrences(of: "/*PLAYER*/", with: player)) }
+        if Settings.arrows { add(Paths.text("inject/nav.js").replacingOccurrences(of: "/*PLAYER*/", with: player)) }
     }
 
     func applyArrows() {
-        if isTv || closed { return }
+        if closed { return }
         run("window.__flimmerNavOff=\(Settings.arrows ? "false" : "true")")
         scripts()
     }
@@ -136,7 +130,7 @@ struct AppInfo {
     func hint() { run("window.__flimmerLeave&&window.__flimmerLeave.hint()") }
 
     func enter() {
-        web.pageZoom = isTv ? 1 : Settings.zoom
+        web.pageZoom = Settings.zoom
         inBackground = false
         box.isHidden = false
     }

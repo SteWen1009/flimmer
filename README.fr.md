@@ -58,7 +58,6 @@ Ces deux messages apparaissent parce que Flimmer n’a pas de certificat payant.
 - **Grande pochette :** cliquez sur la pochette en bas à gauche. Faites glisser la barre pour avancer dans le titre. Avec Spotify, les paroles et le titre suivant s’affichent aussi.
 - **Recherche :** tapez simplement, puis choisissez où chercher.
 - **Changement rapide :** maintenez Ctrl + Tab pour passer d’une appli ouverte à l’autre.
-- **Films achetés sur Apple TV :** la tuile Apple TV lance l’appli d’Apple, sans abonnement.
 - **Vos propres applis :** n’importe quel site peut devenir une tuile.
 
 ## Touches
@@ -80,8 +79,12 @@ Ces deux messages apparaissent parce que Flimmer n’a pas de certificat payant.
 
 À la souris : dans une appli, allez tout en haut de l’écran, les boutons « Accueil » et « Fermer » y apparaissent. Une manette Xbox fonctionne aussi.
 
+## Idées et bugs
+
+Il vous manque quelque chose, ou quelque chose ne marche pas ? [Écrivez-le ici](https://github.com/SteWen1009/flimmer/issues/new/choose), en français si vous voulez. Dans la [liste des idées](https://github.com/SteWen1009/flimmer/issues), un pouce levé suffit pour soutenir celles des autres : les plus demandées passent en premier.
+
 ---
 
-Envie de participer ou d’ajouter votre langue ? [Voici comment Flimmer est construit](docs/DEVELOPMENT.md) (en anglais).
+Flimmer est gratuit. Créé par [SteWen1009](https://github.com/SteWen1009). Envie de participer ou d’ajouter votre langue ? [Voici comment Flimmer est construit](docs/DEVELOPMENT.md) (en anglais).
 
 <sub>Flimmer n’appartient à aucun de ces services. Les noms et les icônes appartiennent à leurs propriétaires ; l’appli charge les icônes directement depuis chaque service. Vos abonnements et vos comptes restent nécessaires.</sub>

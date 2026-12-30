@@ -80,7 +80,7 @@ namespace Flimmer
             const string film = "(async()=>{document.body.innerHTML='';const c=document.createElement('canvas');c.width=1280;c.height=720;const g=c.getContext('2d');" +
                 "setInterval(()=>{g.fillStyle='hsl('+Date.now()/30%360+' 70% 45%)';g.fillRect(0,0,1280,720);g.fillStyle='#fff';g.font='90px sans-serif';g.fillText('Test video '+(Date.now()/1000%100).toFixed(1),300,390)},40);" +
                 "const v=document.createElement('video');v.style.cssText='width:90vw;height:80vh';v.srcObject=c.captureStream(25);document.body.append(v);await v.play();return v.readyState})()";
-            var info = new AppInfo { Id = "archive", Url = "https://example.com/", Nav = "web", Player = "" };
+            var info = new AppInfo { Id = "archive", Url = "https://example.com/", Player = "" };
             form.Open(info);
             await Until(() => form.Current != null, 15000);
             var v = form.Current;
@@ -109,7 +109,7 @@ namespace Flimmer
 
             // Above Spotify it stays in the corner
             var sp = apps.First(x => x.Str("id") == "spotify");
-            form.Open(new AppInfo { Id = "spotify", Url = sp.Str("url"), Nav = "web", Player = "", Music = true });
+            form.Open(new AppInfo { Id = "spotify", Url = sp.Str("url"), Player = "", Music = true });
             await Until(() => form.Current != null, 15000);
             await Task.Delay(4000);
             Check("Mini player above Spotify", form.Mini == v && form.Current.Info.Id == "spotify");
@@ -140,7 +140,7 @@ namespace Flimmer
             Check("Closing ends the mini player", form.Mini == null);
 
             // Ctrl + Tab: holding shows the selection, releasing switches, a short tap goes back
-            form.Open(new AppInfo { Id = "archive", Url = "https://example.com/", Nav = "web", Player = "" });
+            form.Open(new AppInfo { Id = "archive", Url = "https://example.com/", Player = "" });
             await Until(() => form.Current != null && form.Current.Info.Id == "archive", 15000);
             await Task.Delay(800);
             Native.Hold(0x11, true); Native.Hold(9, true); Native.Hold(9, false);
@@ -161,7 +161,7 @@ namespace Flimmer
 
             // Real stream
             var tw = apps.First(x => x.Str("id") == "twitch");
-            form.Open(new AppInfo { Id = "twitch", Url = tw.Str("url"), Go = "https://www.twitch.tv/directory/all", Nav = "web", Player = "" });
+            form.Open(new AppInfo { Id = "twitch", Url = tw.Str("url"), Go = "https://www.twitch.tv/directory/all", Player = "" });
             await Until(() => form.Current != null, 15000);
             await Task.Delay(6000);
             var channel = await Eval(form.Current, "(document.querySelector('a[data-a-target=preview-card-image-link]')||{}).href||''");
@@ -190,8 +190,8 @@ namespace Flimmer
             {
                 var id = a.Str("id");
                 var word = new[] { "music", "audio" }.Contains(a.Str("cat")) ? "queen" : new[] { "tv" }.Contains(a.Str("cat")) ? "wien" : "star";
-                var url = a.Str("webUrl") != "" ? a.Str("webUrl") : a.Str("url");
-                form.Open(new AppInfo { Id = id, Url = url, Go = a.Str("search").Replace("{q}", word), Fill = a.Str("search").Contains("{q}") ? "" : word, Nav = "web", Player = a.Str("player"), Music = a.Bool("music") });
+                var url = a.Str("url");
+                form.Open(new AppInfo { Id = id, Url = url, Go = a.Str("search").Replace("{q}", word), Fill = a.Str("search").Contains("{q}") ? "" : word, Player = a.Str("player"), Music = a.Bool("music") });
                 await Until(() => form.Current != null && form.Current.Info.Id == id, 14000);
                 var v = form.Current;
                 if (v == null) { Check("Search " + id, false, "not opened", false); form.CloseApp(id); continue; }
@@ -265,26 +265,6 @@ namespace Flimmer
             await Task.Delay(1000);
             Check("F4 closes the app", form.Current == null && !form.Apps.ContainsKey("spotify"));
 
-            // Standalone Windows app (the test machine has no Apple TV, so Notepad has to do)
-            Check("Finding Store apps", ExternalApp.Find("AppleInc.AppleTVWin_") == null && ExternalApp.Find("Microsoft.") != null, ExternalApp.Find("Microsoft."), false);
-            var editor = new AppInfo { Id = "appletv", Url = "https://tv.apple.com/", Nav = "web", Player = "", Native = "x" };
-            form.OpenExternal(editor, () => System.Diagnostics.Process.Start("notepad.exe").Id);
-            await Until(() => form.External != null && form.External.InFront, 20000);
-            await Task.Delay(900);
-            Check("Windows app is in front", form.External != null && form.External.InFront);
-            Screenshot("05c-windows-app-screen");
-            SendKeys.SendWait("{F2}");
-            await Task.Delay(1000);
-            Check("F2 brings Flimmer back, app stays open", form.External != null && !form.External.InFront && Form.ActiveForm == form);
-            Screenshot("05d-back-screen");
-            form.OpenExternal(editor);
-            await Task.Delay(1000);
-            Check("Opening again brings it to the front", form.External != null && form.External.InFront);
-            SendKeys.SendWait("{F4}");
-            await Until(() => form.External == null, 5000);
-            await Task.Delay(500);
-            Check("F4 closes the Windows app", form.External == null && Form.ActiveForm == form);
-
             // Look at all apps so their icons get loaded, too
             await Eval(form.Shell, "document.querySelector('#row .tube:last-child').click()");
             await Task.Delay(45000);
@@ -306,7 +286,7 @@ namespace Flimmer
             foreach (var a in apps.Where(x => main.Contains(x.Str("id")) || Environment.GetEnvironmentVariable("FLIMMER_ALL") != null))
             {
                 var id = a.Str("id");
-                var info = new AppInfo { Id = id, Url = a.Str("url"), Nav = a.Str("nav") == "" ? "web" : a.Str("nav"), Player = a.Str("player"), Music = a.Bool("music") };
+                var info = new AppInfo { Id = id, Url = a.Str("url"), Player = a.Str("player"), Music = a.Bool("music") };
                 form.Open(info);
                 await Until(() => form.Current != null && form.Current.Info.Id == id, 14000);
                 var v = form.Current;
@@ -315,15 +295,13 @@ namespace Flimmer
                 var url = v.Core.Source;
                 await Shot(v, "app-" + id);
                 var deep = new[] { "netflix", "spotify", "twitch", "disney", "prime", "hbomax", "orfon", "joyn", "pluto", "mubi" }.Contains(id);
-                if (!deep) { }
-                else if (!v.IsTv)
+                if (deep)
                 {
                     v.PressKey("ArrowDown"); await Task.Delay(500);
                     v.PressKey("ArrowRight"); await Task.Delay(500);
                     v.PressKey("ArrowDown"); await Task.Delay(900);
                     await Shot(v, "app-" + id + "-arrows");
                 }
-                else { v.PressKey("ArrowRight"); await Task.Delay(700); v.PressKey("ArrowDown"); await Task.Delay(900); await Shot(v, "app-" + id + "-arrows"); }
                 var state = await Eval(v, "JSON.stringify({title:document.title,flimmer:!!window.__flimmer,nav:!!window.__flimmerNav,focus:(document.activeElement&&document.activeElement.tagName)+' '+String(document.activeElement&&(document.activeElement.getAttribute('aria-label')||document.activeElement.textContent)||'').trim().slice(0,60),ua:navigator.userAgent.slice(0,90)})");
                 var links = Icons.Stamp(id) > 0 ? "" : await Eval(v, "[...document.querySelectorAll('link[rel*=icon],link[rel=manifest]')].map(l=>l.rel+' '+l.sizes+' '+l.href).join(' | ')");
                 Check(id, true, new { url, state, icon = Icons.Stamp(id) > 0, http = v.HttpStatus, error = v.NavError, links }, false);
@@ -338,12 +316,12 @@ namespace Flimmer
             }
 
             // Background music: the page must count as visible and run without throttling
-            AppInfo Info(string id, string nav, string url = null)
+            AppInfo Info(string id, string url = null)
             {
                 var a = apps.First(x => x.Str("id") == id);
-                return new AppInfo { Id = id, Url = url ?? a.Str("url"), Nav = nav, Player = a.Str("player"), Music = a.Bool("music") };
+                return new AppInfo { Id = id, Url = url ?? a.Str("url"), Player = a.Str("player"), Music = a.Bool("music") };
             }
-            form.Open(Info("spotify", "web"));
+            form.Open(Info("spotify"));
             await Until(() => form.Current != null, 15000);
             var music = form.Current;
             await Eval(music, "window.__beat=0;setInterval(()=>window.__beat++,100);window.__hidden=0;document.addEventListener('visibilitychange',()=>window.__hidden++);1");
@@ -363,7 +341,7 @@ namespace Flimmer
                 form.Bounds = new Rectangle(0, 0, size.Width, size.Height);
                 await Task.Delay(700);
                 await Shot(form.Shell, "81-start-" + name);
-                form.Open(Info("youtube", "web", "https://www.youtube.com/"));
+                form.Open(Info("youtube", "https://www.youtube.com/"));
                 await Until(() => form.Current != null, 15000);
                 await Task.Delay(4000);
                 form.ToggleBar();
@@ -380,12 +358,6 @@ namespace Flimmer
                     await Task.Delay(600);
                 }
                 await Shot(form.Bar, "83-menu-" + name);
-                form.CloseApp("youtube");
-                form.Open(Info("youtube", "tv"));
-                await Until(() => form.Current != null, 15000);
-                await Task.Delay(7000);
-                await Task.Delay(500);
-                await Shot(form.Current, "84-youtube-tv-" + name);
                 form.CloseApp("youtube");
             }
             form.Bounds = full;

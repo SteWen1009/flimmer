@@ -70,30 +70,20 @@ jobs:
         shell: bash
         run: bash .github/publish-results.sh results results-windows "Windows test run $GITHUB_SHA"
 
+  # Only builds. For a test run on a real Mac push to the branch "quick" with [mac] in the message.
   mac:
     name: Mac
-    runs-on: macos-26
-    timeout-minutes: 30
+    # Every second attempt asks for the other kind of Mac, one of them is usually free sooner
+    runs-on: ${{ contains('2 4 6 8', github.run_attempt) && 'macos-15' || 'macos-26' }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
 
       - name: Build app
         run: mac/build.sh
 
-      # Starts the finished app on a real Mac and operates it.
-      - name: Test run
-        run: |
-          mkdir -p results
-          perl -e 'alarm 600; exec @ARGV' out/Flimmer.app/Contents/MacOS/Flimmer --selftest "$PWD/results" 2>&1 | tee results/output.txt
-          exit ${PIPESTATUS[0]}
-
       - uses: actions/upload-artifact@v5
         with: { name: mac, path: out/Flimmer.dmg }
-
-      - name: Store pictures
-        if: always() && github.event_name != 'pull_request'
-        continue-on-error: true
-        run: bash .github/publish-results.sh results results-mac "Mac test run $GITHUB_SHA"
 
   # A new number in version.txt means a new release, always for both systems at once.
   # If either one fails, nothing is published. The app finds new versions by itself.

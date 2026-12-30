@@ -3,7 +3,7 @@
 | Folder | Contents |
 | --- | --- |
 | [`app/ui`](../app/ui) | Interface for both systems: home screen and quick menu. Apps are listed in `catalog.js`, sounds in `sound.js`, texts in `lang` |
-| [`app/inject`](../app/inject) | Scripts inside the apps: arrow keys (`nav.js`), media and mini player (`media.js`), lyrics and queue (`spotify.js`), bar at the top edge (`leave.js`), YouTube's TV view (`tv.js`) |
+| [`app/inject`](../app/inject) | Scripts inside the apps: arrow keys (`nav.js`), media and mini player (`media.js`), lyrics and queue (`spotify.js`), bar at the top edge (`leave.js`) |
 | [`windows`](../windows) | Windows program: C#, .NET Framework 4.8, WebView2 |
 | [`mac`](../mac) | Mac program: Swift, WebKit |
 | [`brand`](../brand) | Logo: the original, the mark on its own, versions for light and dark backgrounds, Mac app icon |
@@ -35,7 +35,7 @@ Flimmer takes the first language on the system's list that it speaks, otherwise 
 
 For a quick test run without a release push to the branch `quick`. `[mac]`, `[mini]`, `[both]` or for example `[netflix,joyn]` (search) in the commit message picks the part.
 
-Pictures and logs of the test runs are in the branches `results-windows`, `results-mac`, `results-update`, `results-quick` and `results-quick-mac`.
+Pictures and logs of the test runs are in the branches `results-windows`, `results-update`, `results-quick` and `results-quick-mac`.
 
 ## Where things are stored
 
@@ -44,4 +44,4 @@ Pictures and logs of the test runs are in the branches `results-windows`, `resul
 
 ## Thanks
 
-YouTube's TV view builds on findings from [VacuumTube](https://github.com/shy1132/VacuumTube) (MIT). Fonts: Anybody and Instrument Sans, Unbounded and Onest for Cyrillic (SIL Open Font License).
+Fonts: Anybody and Instrument Sans, Unbounded and Onest for Cyrillic (SIL Open Font License).

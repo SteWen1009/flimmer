@@ -1,0 +1,10 @@
+name: Praise or complaint
+description: Everything else you want to say
+title: "Feedback: "
+body:
+  - type: textarea
+    id: text
+    attributes:
+      label: What do you like, what annoys you?
+      description: Any language is fine.
+    validations: { required: true }

@@ -11,12 +11,12 @@ namespace Flimmer
 {
     internal sealed class AppInfo
     {
-        internal string Id, Url, Nav, Player, Native, Go = "", Fill = "";
+        internal string Id, Url, Player, Go = "", Fill = "";
         internal bool Music, Hint;
 
         internal static AppInfo From(Dictionary<string, object> d)
         {
-            var i = new AppInfo { Id = d.Str("id"), Url = d.Str("url"), Nav = d.Str("nav"), Player = d.Str("player"), Native = d.Str("native"), Music = d.Bool("music"), Hint = d.Bool("hint") };
+            var i = new AppInfo { Id = d.Str("id"), Url = d.Str("url"), Player = d.Str("player"), Music = d.Bool("music"), Hint = d.Bool("hint") };
             var ok = i.Id != "" && Uri.TryCreate(i.Url, UriKind.Absolute, out var u) && (u.Scheme == "https" || u.Scheme == "http");
             // Search results: only on the service's own site
             var go = d.Str("go");
@@ -28,13 +28,6 @@ namespace Flimmer
     /// <summary>An open app: Netflix, Spotify and so on.</summary>
     internal sealed class AppView : WebPane
     {
-        // YouTube serves the TV view only to devices that identify as a TV.
-        // The format follows Cobalt, the browser of the TV apps.
-        private const string TvAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Cobalt/27.lts.3.1040976-gold (unlike Gecko) " +
-            "v8/13.8.258.54-jit gles Starboard/18, Flimmer_DESKTOP_x8664_2026/1.0 (Flimmer, Windows) at.wenzi.flimmer/1.0";
-        private const string TvAgentData = "{\"brands\":[{\"brand\":\"Flimmer\",\"version\":\"27\"}],\"fullVersionList\":[{\"brand\":\"Flimmer\",\"version\":\"27.lts.3\"}]," +
-            "\"fullVersion\":\"27.lts.3\",\"platform\":\"Starboard\",\"platformVersion\":\"\",\"architecture\":\"x86\",\"model\":\"\",\"mobile\":false,\"bitness\":\"64\",\"wow64\":false}";
-
         internal readonly AppInfo Info;
         internal bool Playing { get; private set; }
         internal string Title { get; private set; } = "";
@@ -51,7 +44,6 @@ namespace Flimmer
         private DateTime lastCommand = DateTime.MinValue;
         private bool inBackground;
         internal bool Editing { get; private set; }
-        internal bool IsTv => Info.Nav == "tv";
         internal PopupPane Popup { get; private set; }
 
         internal Action Changed;
@@ -79,15 +71,7 @@ namespace Flimmer
             await Core.AddScriptToExecuteOnDocumentCreatedAsync(Resources.Text("inject/media.js").Replace("/*PLAYER*/", PlayerPath));
             await Core.AddScriptToExecuteOnDocumentCreatedAsync(Resources.Text("inject/leave.js").Replace("/*WORDS*/['Home', 'Close', 'Quick menu']/*END*/", Lang.Bar));
             if (Info.Id == "spotify") await Core.AddScriptToExecuteOnDocumentCreatedAsync(Resources.Text("inject/spotify.js"));
-            if (IsTv)
-            {
-                Core.Settings.UserAgent = TvAgent;
-                await Core.CallDevToolsProtocolMethodAsync("Emulation.setUserAgentOverride",
-                    "{\"userAgent\":" + Json.Write(TvAgent) + ",\"userAgentMetadata\":" + TvAgentData + "}");
-                await Core.AddScriptToExecuteOnDocumentCreatedAsync(Resources.Text("inject/tv.js"));
-                Core.Settings.IsZoomControlEnabled = false;
-            }
-            else await ApplyArrowsAsync();
+            await ApplyArrowsAsync();
 
             Core.WebMessageReceived += (s, e) =>
             {
@@ -159,7 +143,7 @@ namespace Flimmer
 
         internal async Task ApplyArrowsAsync()
         {
-            if (IsTv || Core == null || Disposed) return;
+            if (Core == null || Disposed) return;
             if (navScript != null) Core.RemoveScriptToExecuteOnDocumentCreated(navScript);
             navScript = null;
             await Core.ExecuteScriptAsync("window.__flimmerNavOff=" + (Settings.Arrows ? "false" : "true"));
@@ -304,7 +288,7 @@ namespace Flimmer
 
         internal void Enter()
         {
-            if (!IsTv && Math.Abs(Controller.ZoomFactor - Settings.Zoom) > 0.001) Controller.ZoomFactor = Settings.Zoom;
+            if (Math.Abs(Controller.ZoomFactor - Settings.Zoom) > 0.001) Controller.ZoomFactor = Settings.Zoom;
             Core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Normal;
             inBackground = false;
             Visible = true;

@@ -58,7 +58,6 @@ Both messages appear because Flimmer has no paid certificate.
 - **Big cover:** click the cover at the bottom left. Drag the bar to jump inside the song. On Spotify it comes with lyrics and the next song.
 - **Search:** just start typing and pick where to search.
 - **Quick switch:** hold Ctrl + Tab and jump through the open apps.
-- **Purchased Apple TV films:** the Apple TV tile starts Apple's own app, no subscription needed.
 - **Your own apps:** any website can become a tile.
 
 ## Keys
@@ -80,8 +79,12 @@ Both messages appear because Flimmer has no paid certificate.
 
 With the mouse: move to the top edge inside an app, the buttons for going home and closing appear there. An Xbox controller works, too.
 
+## Wishes and bugs
+
+Missing something, or something doesn't work? [Write it down here](https://github.com/SteWen1009/flimmer/issues/new/choose), in any language. In the [list of wishes](https://github.com/SteWen1009/flimmer/issues) you can give others a thumbs up, the most popular ones come first.
+
 ---
 
-Want to help build it or add your language? [This is how Flimmer works](docs/DEVELOPMENT.md).
+Flimmer is free. Created by [SteWen1009](https://github.com/SteWen1009). Want to help build it or add your language? [This is how Flimmer works](docs/DEVELOPMENT.md).
 
 <sub>Flimmer does not belong to any of the services. Names and icons belong to their owners, the app loads the icons straight from each service. You need your own subscriptions and accounts as usual.</sub>

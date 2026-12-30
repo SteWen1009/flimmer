@@ -16,7 +16,6 @@ namespace Flimmer
         private readonly ShellPane bar = new ShellPane();
         private readonly Dictionary<string, AppView> apps = new Dictionary<string, AppView>();
         private readonly string testDir;
-        private ExternalApp external;
         private AppView current;
         private AppView mini;            // video that keeps playing in the corner
         private RectangleF miniSlot;     // its slot on the home screen, in page pixels
@@ -102,7 +101,8 @@ namespace Flimmer
             {
                 case "ready": Init(); break;
                 case "save": Save(m.Obj("state")); break;
-                case "open": var info = AppInfo.From(m.Obj("app") ?? new Dictionary<string, object>()); if (info != null) { if (info.Native != "") OpenExternal(info); else Open(info); } break;
+                case "open": var info = AppInfo.From(m.Obj("app") ?? new Dictionary<string, object>()); if (info != null) Open(info); break;
+                case "link": Link(m.Str("url")); break;
                 case "cancelOpen": opening = null; PlaceMini(); break;
                 case "openMini": if (mini != null) Show(mini); break;
                 case "slot":
@@ -177,7 +177,6 @@ namespace Flimmer
         private void Broadcast()
         {
             var list = apps.Values.Select(v => new { id = v.Info.Id, playing = v.Playing, title = v.Title, artist = v.Artist, art = v.Art, pos = v.Position, dur = v.Duration, seek = v.Seek }).ToList();
-            if (external != null) list.Add(new { id = external.Id, playing = false, title = "", artist = "", art = "", pos = 0.0, dur = 0, seek = false });
             shell.Send(new { t = "running", apps = list, mini = mini?.Info.Id });
             if (barOpen) SendBar(false);
         }
@@ -236,42 +235,10 @@ namespace Flimmer
             }
         }
 
-        internal ExternalApp External => external;
-
-        /// <summary>Starts a standalone Windows app and puts it on top of Flimmer.</summary>
-        internal async void OpenExternal(AppInfo info, Func<int> launch = null)
+        /// <summary>Opens the project's own pages in the normal browser, nothing else.</summary>
+        private static void Link(string url)
         {
-            opening = info.Id;
-            try
-            {
-                if (external != null && external.Id == info.Id) { opening = null; shell.Send(new { t = "home", id = info.Id, silent = true }); external.Show(); return; }
-                CloseApp(info.Id, false);
-                if (launch == null)
-                {
-                    var found = ExternalApp.Find(info.Native);
-                    if (found == null)
-                    {
-                        Home(info.Id, "error.notInstalled");
-                        Process.Start("ms-windows-store://search/?query=Apple%20TV");
-                        return;
-                    }
-                    launch = () => ExternalApp.Launch(found);
-                }
-                var app = await ExternalApp.AttachAsync(info.Id, launch(), this, fullscreen);
-                external?.Dispose();
-                external = app;
-                app.Ended = () => { if (external != app) return; external = null; Broadcast(); ToFront(); };
-                opening = null;
-                StopMini();
-                if (Settings.PauseMusic) PauseMusic();
-                shell.Send(new { t = "home", id = info.Id, silent = true });
-                Broadcast();
-            }
-            catch (Exception e)
-            {
-                Log.Write(e);
-                Home(info.Id, "error.start");
-            }
+            if (url.StartsWith("https://github.com/SteWen1009", StringComparison.Ordinal)) Try(() => Process.Start(url));
         }
 
         private void ToFront()
@@ -424,7 +391,6 @@ namespace Flimmer
 
         internal void CloseApp(string id, bool goHome = true)
         {
-            if (external != null && external.Id == id) { external.Close(); return; }
             if (!apps.TryGetValue(id, out var v)) return;
             var wasCurrent = current == v;
             if (mini == v) mini = null;
@@ -500,7 +466,7 @@ namespace Flimmer
         private void Back(AppView v)
         {
             if (v.Popup != null) v.ClosePopup();
-            else if (v.IsTv || v.Core.ContainsFullScreenElement) v.PressKey("Escape");
+            else if (v.Core.ContainsFullScreenElement) v.PressKey("Escape");
             else if (v.Core.CanGoBack) { v.Core.GoBack(); shell.Send(new { t = "sound", name = "back" }); }
             else Home();
         }
@@ -743,11 +709,6 @@ namespace Flimmer
         protected override void WndProc(ref Message m)
         {
             if (m.Msg == (int)Native.ShowMessage) ToFront();
-            if (m.Msg == 0x0312 && external != null)
-            {
-                if ((int)m.WParam == ExternalApp.HotClose) external.Close();
-                if ((int)m.WParam == ExternalApp.HotBack || (int)m.WParam == ExternalApp.HotClose) ToFront();
-            }
             base.WndProc(ref m);
         }
 
@@ -757,7 +718,6 @@ namespace Flimmer
             if (testDir == null) Settings.SaveWindow(fullscreen ? windowBounds : WindowState == FormWindowState.Normal ? Bounds : RestoreBounds);
             foreach (var v in apps.Values.ToArray()) v.Dispose();
             apps.Clear();
-            external?.Dispose();
             bar.Dispose();
             shell.Dispose();
         }

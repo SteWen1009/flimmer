@@ -58,7 +58,6 @@ Ambos mensajes aparecen porque Flimmer no tiene un certificado de pago.
 - **Portada grande:** haz clic en la portada abajo a la izquierda. Arrastra la barra para saltar a otro punto de la canción. En Spotify, con la letra y la siguiente canción.
 - **Búsqueda:** empieza a escribir y elige dónde buscar.
 - **Cambio rápido:** mantén Ctrl + Tab para saltar entre las apps abiertas.
-- **Películas compradas en Apple TV:** la tarjeta de Apple TV abre la app de Apple, sin suscripción.
 - **Tus propias apps:** cualquier web puede ser una tarjeta.
 
 ## Teclas
@@ -80,8 +79,12 @@ Ambos mensajes aparecen porque Flimmer no tiene un certificado de pago.
 
 Con el ratón: dentro de una app, ve al borde superior; allí aparecen «Inicio» y «Cerrar». También funciona un mando de Xbox.
 
+## Ideas y errores
+
+¿Echas algo en falta o algo no funciona? [Escríbelo aquí](https://github.com/SteWen1009/flimmer/issues/new/choose), en español si quieres. En la [lista de ideas](https://github.com/SteWen1009/flimmer/issues) puedes dar un pulgar arriba a las de otros: las más pedidas van primero.
+
 ---
 
-¿Quieres ayudar o añadir tu idioma? [Así está hecho Flimmer](docs/DEVELOPMENT.md) (en inglés).
+Flimmer es gratis. Creado por [SteWen1009](https://github.com/SteWen1009). ¿Quieres ayudar o añadir tu idioma? [Así está hecho Flimmer](docs/DEVELOPMENT.md) (en inglés).
 
 <sub>Flimmer no pertenece a ninguno de los servicios. Los nombres y los iconos son de sus propietarios; la app carga los iconos directamente de cada servicio. Necesitas tus propias suscripciones y cuentas, como siempre.</sub>

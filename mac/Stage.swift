@@ -104,7 +104,8 @@ import WebKit
         switch m.str("t") {
         case "ready": ready()
         case "save": if let s = m.obj("state") { save(s) }
-        case "open": if let i = m.obj("app").flatMap(AppInfo.init) { if i.native != "" { openExternal(i) } else { open(i) } }
+        case "open": if let i = m.obj("app").flatMap(AppInfo.init) { open(i) }
+        case "link": if let u = URL(string: m.str("url")), u.absoluteString.hasPrefix("https://github.com/SteWen1009") { NSWorkspace.shared.open(u) }
         case "cancelOpen": opening = nil; arrange()
         case "openMini": if let mini { show(mini) }
         case "slot": miniSlot = CGRect(x: m.num("x"), y: m.num("y"), width: m.num("w"), height: m.num("h")); placeMini()
@@ -204,15 +205,6 @@ import WebKit
             if info.hint { v.hint() }
             if info.fill != "" { await v.fill(info.fill) }
         }
-    }
-
-    /// Apple TV: purchased films exist only in Apple's app, which every Mac already has.
-    private func openExternal(_ info: AppInfo) {
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.TV") else { return goHome(info.id, "error.start") }
-        stopMini()
-        if Settings.pauseMusic { pauseMusic() }
-        shell.send(["t": "home", "id": info.id, "silent": true])
-        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, e in if let e { Log.write("Apple TV: \(e)") } }
     }
 
     private func touch(_ id: String) { recent.removeAll { $0 == id }; recent.insert(id, at: 0) }
@@ -360,7 +352,6 @@ import WebKit
     private func back(_ v: AppView) {
         if v.popup != nil { v.closePopup() }
         else if v.isFull { Task { await v.leaveFullscreen() } }
-        else if v.isTv { v.key("Escape") }
         else if v.web.canGoBack { v.web.goBack(); shell.send(["t": "sound", "name": "back"]) }
         else { home() }
     }

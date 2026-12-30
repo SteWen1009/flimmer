@@ -20,7 +20,7 @@ const DEFAULTS = {
   last: DEFAULT_PINS[0],
   opened: 0,               // how often something was opened (for the key hints)
   settings: {
-    sound: true, volume: 60, youtubeView: 'web', appleTv: 'app', arrows: true, pauseMusic: true,
+    sound: true, volume: 60, arrows: true, pauseMusic: true,
     zoom: 100, fullscreen: true, mini: true, lyrics: true, intro: true, lang: 'auto',
   },
 };
@@ -45,7 +45,7 @@ const asked = new Set();
 function askIcons(list) {
   const fresh = list.filter((a) => a && !a.id.startsWith('+') && !asked.has(a.id));
   fresh.forEach((a) => asked.add(a.id));
-  if (fresh.length) send({ t: 'icons', apps: fresh.map((a) => ({ id: a.id, url: a.webUrl || a.url })) });
+  if (fresh.length) send({ t: 'icons', apps: fresh.map((a) => ({ id: a.id, url: a.url })) });
 }
 
 const save = () => send({ t: 'save', state });
@@ -53,8 +53,8 @@ const save = () => send({ t: 'save', state });
 function load(saved) {
   if (saved && saved.v === 1) {
     state = { ...structuredClone(DEFAULTS), ...saved, settings: { ...DEFAULTS.settings, ...saved.settings } };
-    if (state.settings.youtubeView === 'auto') state.settings.youtubeView = 'web';
-    delete state.settings.youtube;
+    // left over from older versions
+    for (const k of ['youtube', 'youtubeView', 'appleTv']) delete state.settings[k];
   }
   state.own = (state.own || []).filter((a) => a && a.id && a.name && /^https?:/.test(a.url));
   state.pinned = (state.pinned || []).filter((id) => find(id));
@@ -298,13 +298,10 @@ const togglePlay = () => media('toggle');
 // Opening and coming back ----------------------------------------------------
 
 function launchInfo(app, go, fill) {
-  const web = app.id === 'youtube' && (go || state.settings.youtubeView !== 'tv');
   return {
     id: app.id,
-    url: web ? app.webUrl : app.url,
-    nav: web ? 'web' : app.nav || 'web',
+    url: app.url,
     music: !!app.music,
-    native: app.native && state.settings.appleTv !== 'web' ? app.native : '',
     player: app.player || '',
     hint: state.opened <= 4,
     go: go || '',
@@ -485,7 +482,6 @@ function buildSettings() {
     title, text, value: () => s[key],
     run: () => { s[key] = !s[key]; if (after) after(); play(s[key] ? 'on' : 'off'); save(); },
   });
-  const system = isMac ? 'Mac' : 'Windows';
   const choice = (title, text, key, list, after) => {
     const step = (d) => {
       const i = list.findIndex(([v]) => v === s[key]);
@@ -516,8 +512,6 @@ function buildSettings() {
     option({ title: say('set.soundVolume'), value: () => `${s.volume} %`, step: vol, run: () => vol(s.volume >= 100 ? -9 : 1) }),
     toggle(say('set.arrows'), say('set.arrowsText'), 'arrows'),
     el('h2', {}, say('set.playback')),
-    choice('YouTube', say('set.youtubeText'), 'youtubeView', [['web', say('set.website')], ['tv', say('set.tvView')]]),
-    choice('Apple TV', say('set.appleTvText', { system }), 'appleTv', [['app', say('set.appleApp', { system })], ['web', say('set.website')]]),
     toggle(say('set.mini'), say('set.miniText'), 'mini'),
     toggle(say('set.pauseMusic'), '', 'pauseMusic'),
     toggle(say('set.lyrics'), say('set.lyricsText'), 'lyrics'),
@@ -545,10 +539,20 @@ function buildSettings() {
     }),
     el('h2', {}, say('set.accounts')),
     option({ title: say('set.signOut'), text: say('set.signOutText'), run: askLogout }),
+    credit(),
   ].filter(Boolean);
   $('#settings').replaceChildren(
     el('div', { class: 'scroll' }, el('div', { class: 'set' }, el('h1', {}, say('settings')), ...rows)),
     el('p', { class: 'foot keys' }, el('img', { class: 'brand', src: 'brand/mark.png', alt: '' }), `Flimmer ${env.version}`, keys(['← →', say('change')], ['Esc', say('back')])));
+}
+
+// Who made it, and where wishes and bugs go. The host program opens the links in the normal browser.
+const MAKER = 'https://github.com/SteWen1009';
+function credit() {
+  const link = (text, url) => el('button', { class: 'btn', tabIndex: -1, 'data-f': 'btn', on: { click(e) { pick(e.currentTarget, true); play('on'); send({ t: 'link', url }); } } }, text);
+  return el('div', { class: 'credit' }, el('img', { src: 'brand/mark.png', alt: '' }),
+    el('div', {}, el('b', {}, say('credit.by', { name: 'SteWen1009' })), el('small', {}, say('credit.free')),
+      el('div', { class: 'links' }, link('GitHub', MAKER), link(say('credit.wish'), `${MAKER}/flimmer/issues/new/choose`))));
 }
 
 function askLogout() {

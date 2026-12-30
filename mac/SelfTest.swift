@@ -43,7 +43,7 @@ import WebKit
     }
 
     private static func info(_ id: String, _ url: String, player: String = "", music: Bool = false, go: String = "") -> AppInfo {
-        AppInfo(["id": id, "url": url, "nav": "web", "player": player, "music": music, "go": go])!
+        AppInfo(["id": id, "url": url, "player": player, "music": music, "go": go])!
     }
 
     private static func steps(_ s: Stage) async {

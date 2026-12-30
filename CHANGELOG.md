@@ -7,6 +7,8 @@ All versions with their downloads are on the [releases page](https://github.com/
 - Flimmer speaks English, German, French, Spanish and Russian
 - It follows the language of your system, and you can switch any time in the settings
 - Big cover: drag or click the progress bar to jump inside the song
+- YouTube and Apple TV always open as a website inside Flimmer
+- The end of the settings leads to the page for wishes and bugs
 
 ## 1.2.1
 
