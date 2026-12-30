@@ -1,7 +1,7 @@
 // Schnellmenü: liegt am unteren Rand über der laufenden App (F1).
 
 import { CATALOG } from './catalog.js';
-import { send, onMessage } from './host.js';
+import { send, onMessage, keyName } from './host.js';
 import { play, configureSound } from './sound.js';
 import { startPad } from './pad.js';
 import { ARROWS, nearest } from './focus.js';
@@ -30,12 +30,12 @@ function pick(i, quiet) {
   index = i;
   items.forEach((n, j) => n.classList.toggle(n.classList.contains('tube') ? 'lit' : 'f', j === i));
   items[i].focus({ preventScroll: true });
-  if (!quiet) play('move', i / items.length);
+  if (!quiet) play('move');
 }
 
 function withKey(text, key) {
   const f = document.createDocumentFragment(), k = document.createElement('kbd');
-  k.textContent = key;
+  k.textContent = keyName(key);
   f.append(text, k);
   return f;
 }
@@ -44,6 +44,20 @@ function icon(d) {
   const t = document.createElement('template');
   t.innerHTML = `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
   return t.content;
+}
+
+function tile(run, app, cls) {
+  const n = document.createElement('button'), label = document.createElement('span');
+  n.className = `tube ${cls}`;
+  n.tabIndex = -1;
+  label.className = 'n';
+  label.textContent = app.name;
+  n.append(label);
+  n.style.setProperty('--c1', app.light);
+  n.style.setProperty('--c2', app.deep);
+  n.style.setProperty('--ink', app.ink || '#fff');
+  if (run.icon) loadLogo(run.id, run.icon, run.own).then((l) => putLogo(n, l)).catch(() => {});
+  return n;
 }
 
 function build() {
@@ -121,6 +135,7 @@ function build() {
 // Schmale Fenster brauchen mehrere Zeilen: Höhe an das Programm melden.
 let height = 0;
 function measure() {
+  if (document.body.classList.contains('switching')) return;
   const h = Math.ceil(bar.offsetHeight);
   if (h && h !== height) { height = h; send({ t: 'barHeight', px: h }); }
 }
@@ -150,7 +165,36 @@ addEventListener('keydown', (e) => {
 addEventListener('contextmenu', (e) => e.preventDefault());
 startPad((k) => key(k === 'Home' ? 'Escape' : k));
 
+// Schnell wechseln (Strg + Tab): zeigt die offenen Apps, gesteuert wird vom Programm aus.
+const sw = document.getElementById('switch');
+const HOME = { name: 'Startseite', light: '#aab4ae', deep: '#3a423e', ink: '#070908' };
+let choices = [];
+let chosen = 0;
+
+function mark() {
+  const c = choices[chosen];
+  if (!c) return;
+  choices.forEach((x, i) => x.node.classList.toggle('lit', i === chosen));
+  const b = document.createElement('b'), text = c.run.title ? [c.run.title, c.run.artist].filter(Boolean).join(', ') : '';
+  b.textContent = c.app.name;
+  sw.querySelector('p').replaceChildren(b, text);
+}
+
+function openSwitch(m) {
+  data.own = (m.state && m.state.own) || [];
+  choices = (m.apps || []).map((run) => ({ run, app: run.id === '' ? HOME : find(run.id) || { ...HOME, name: run.id } }))
+    .map((c) => ({ ...c, node: tile(c.run, c.app, c.run.playing ? 'runs' : '') }));
+  for (const c of choices) c.node.addEventListener('click', () => send({ t: 'switchTo', id: c.run.id }));
+  sw.querySelector('.row').replaceChildren(...choices.map((c) => c.node));
+  document.body.classList.add('switching');
+  chosen = m.index || 0;
+  mark();
+}
+
 onMessage((m) => {
+  if (m.t === 'switch') return openSwitch(m);
+  if (m.t === 'switchIndex') { chosen = m.index; return mark(); }
+  if (m.t === 'switchEnd') { choices = []; document.body.classList.remove('switching'); return measure(); }
   if (m.t !== 'bar') return;
   data = { apps: m.apps || [], own: (m.state && m.state.own) || [], current: m.current };
   if (m.state && m.state.settings) configureSound(m.state.settings.sound !== false, m.state.settings.volume ?? 60);

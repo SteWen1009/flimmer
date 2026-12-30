@@ -60,6 +60,8 @@ namespace Flimmer
         internal Action MusicStarted;
         private readonly List<CoreWebView2Frame> frames = new List<CoreWebView2Frame>();
         internal Action<Dictionary<string, object>> Command;
+        /// <summary>Songtext und Warteschlange, gehen unverändert an die Oberfläche.</summary>
+        internal Action<Dictionary<string, object>> Relay;
 
         private TaskCompletionSource<bool> ready = new TaskCompletionSource<bool>();
         internal Task Ready => ready.Task;
@@ -76,6 +78,7 @@ namespace Flimmer
 
             await Core.AddScriptToExecuteOnDocumentCreatedAsync(Resources.Text("inject/media.js").Replace("/*PLAYER*/", PlayerPath));
             await Core.AddScriptToExecuteOnDocumentCreatedAsync(Resources.Text("inject/leave.js"));
+            if (Info.Id == "spotify") await Core.AddScriptToExecuteOnDocumentCreatedAsync(Resources.Text("inject/spotify.js"));
             if (IsTv)
             {
                 Core.Settings.UserAgent = TvAgent;
@@ -184,6 +187,9 @@ namespace Flimmer
                     if (started) MusicStarted?.Invoke();
                     break;
                 case "editing": Editing = m.Bool("on"); break;
+                case "log": Log.Write(Info.Id + ": " + Cut(m.Str("text"), 300)); break;
+                case "lyrics":
+                case "queue": m["id"] = Info.Id; Relay?.Invoke(m); break;
                 case "back":
                 case "goHome":
                 case "closeMe":
@@ -269,6 +275,12 @@ namespace Flimmer
             if (Array.IndexOf(new[] { "play", "pause", "nexttrack", "previoustrack", "seekbackward", "seekforward" }, cmd) < 0) return;
             lastCommand = DateTime.UtcNow;
             Core.ExecuteScriptAsync("window.__flimmer&&window.__flimmer.cmd('" + cmd + "')");
+        }
+
+        /// <summary>Songtext holen, solange das große Cover offen ist.</summary>
+        internal void Lyrics(bool on)
+        {
+            if (Core != null && !Disposed) Core.ExecuteScriptAsync("window.__flimmerSpotify&&window.__flimmerSpotify.lyrics(" + (on ? "true" : "false") + ")");
         }
 
         /// <summary>Zeigt kurz, mit welchen Tasten man die App wieder verlässt.</summary>

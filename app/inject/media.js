@@ -2,7 +2,8 @@
 // Befehle wie Pause oder Nächster Titel entgegen.
 (() => {
   if (window.top !== window || window.__flimmer) return;
-  const post = (m) => { try { window.chrome.webview.postMessage(m); } catch { /* ohne Flimmer */ } };
+  const MAC = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.flimmer);
+  const post = (m) => { try { (MAC ? window.webkit.messageHandlers.flimmer : window.chrome.webview).postMessage(m); } catch { /* ohne Flimmer */ } };
   const PLAYER = '/*PLAYER*/';
   const handlers = Object.create(null);
   const elements = new Set();
@@ -86,7 +87,7 @@
     // Die Position läuft in der Oberfläche von selbst weiter, gemeldet wird nur ein Sprung.
     const s = JSON.stringify(m), now = performance.now();
     const expected = lastPos + (lastPlaying ? (now - lastAt) / 1000 : 0);
-    if (s === last && Math.abs(pos - expected) < 2) return;
+    if (s === last && Math.abs(pos - expected) < 0.4) return;
     last = s; lastAt = now; lastPos = pos; lastPlaying = playing;
     post({ ...m, pos: Math.round(pos * 10) / 10 });
   }
@@ -136,7 +137,7 @@
     css.replaceSync(`
       :host { all: initial; position: fixed; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: none; pointer-events: none; }
       i { position: absolute; top: 8px; right: 8px; width: min(34px, 26vh); height: min(34px, 26vh); border-radius: 50%; background: #000b; color: #f0f3ee;
-        font: 400 min(20px, 15vh)/min(34px, 26vh) 'Segoe UI', sans-serif; text-align: center; opacity: 0; transition: opacity .15s linear; }
+        font: 400 min(20px, 15vh)/min(34px, 26vh) 'Segoe UI', system-ui, sans-serif; text-align: center; opacity: 0; transition: opacity .15s linear; }
       i.da { opacity: 1; }
       i.an { background: #f0f3ee; color: #000; }`);
     root.adoptedStyleSheets = [css];
@@ -157,13 +158,46 @@
   }
   document.addEventListener('mouseleave', () => { if (cross) cross.classList.remove('da', 'an'); });
 
+  // Mac: Vollbild bekommt dort ein eigenes Fenster. Darum füllt das Video per CSS die Seite aus:
+  // Alles über ihm wird durchlässig, alles daneben unsichtbar.
+  const alone = new CSSStyleSheet();
+  alone.replaceSync(`
+    [data-flimmer-weg] { position: static !important; transform: none !important; translate: none !important; scale: none !important; rotate: none !important; filter: none !important; backdrop-filter: none !important;
+      perspective: none !important; contain: none !important; container-type: normal !important; content-visibility: visible !important; clip-path: none !important; mask: none !important; overflow: visible !important;
+      opacity: 1 !important; will-change: auto !important; z-index: auto !important; animation: none !important; transition: none !important; visibility: visible !important; }
+    [data-flimmer-weg] > :not([data-flimmer-weg]):not([data-flimmer-film]):not(flimmer-mini) { visibility: hidden !important; }
+    [data-flimmer-film] { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; min-width: 0 !important; min-height: 0 !important; max-width: none !important; max-height: none !important;
+      margin: 0 !important; padding: 0 !important; transform: none !important; object-fit: contain !important; z-index: 2147483646 !important; background: #000 !important; visibility: visible !important; opacity: 1 !important; }
+    html[data-flimmer-weg], html[data-flimmer-weg] body { background: #000 !important; overflow: hidden !important; }`);
+  let freed = [], guard = 0;
+  function free(v) {
+    let n = v;
+    v.setAttribute('data-flimmer-film', '');
+    freed = [v];
+    while (n) {
+      const root = n.getRootNode();
+      if (root.adoptedStyleSheets && !root.adoptedStyleSheets.includes(alone)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, alone];
+      const up = n.assignedSlot || n.parentElement || (root instanceof ShadowRoot ? root.host : null);
+      if (up) { up.setAttribute('data-flimmer-weg', ''); freed.push(up); }
+      n = up;
+    }
+    clearInterval(guard);
+    guard = setInterval(() => { if (miniVideo && !miniVideo.isConnected) { bind(); post({ t: 'miniLost' }); } }, 400);
+  }
+  function bind() {
+    clearInterval(guard);
+    for (const n of freed) { n.removeAttribute('data-flimmer-weg'); n.removeAttribute('data-flimmer-film'); }
+    freed = [];
+  }
+
   async function mini(on) {
     if (on) {
       const v = miniVideo && miniVideo.isConnected ? miniVideo : bigVideo();
       if (!v) return false;
       const already = document.fullscreenElement === v;
-      try { if (!already) await v.requestFullscreen(); } catch { return false; }
-      miniVideo = v; pushed = !already;
+      if (MAC) { bind(); free(v); }
+      else try { if (!already) await v.requestFullscreen(); } catch { return false; }
+      miniVideo = v; pushed = !already && !MAC;
       const root = v.getRootNode();
       if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
       if (!cover) buildCover();
@@ -175,13 +209,14 @@
     const root = miniVideo.getRootNode();
     if (root.adoptedStyleSheets) root.adoptedStyleSheets = root.adoptedStyleSheets.filter((x) => x !== sheet);
     miniVideo = null;
+    if (MAC) bind();
     if (cover) { cover.remove(); cross.classList.remove('da', 'an'); }
     if (pushed && document.fullscreenElement) await document.exitFullscreen().catch(() => {});
     return true;
   }
   document.addEventListener('fullscreenchange', () => {
     // Nächste Folge, neues Videoelement: Flimmer schaltet den Mini-Player neu ein
-    if (miniVideo && !document.fullscreenElement) post({ t: 'miniLost' });
+    if (miniVideo && !MAC && !document.fullscreenElement) post({ t: 'miniLost' });
   });
 
   // Seitenwechsel ohne Neuladen, damit bei Spotify die Musik weiterläuft

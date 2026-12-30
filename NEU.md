@@ -1,2 +1,5 @@
-- Großes Cover: Das Licht nimmt jetzt die kräftigste Farbe vom Cover statt einer braunen Mischung
-- Das Licht leuchtet etwas heller und läuft am Rand weicher aus
+- Flimmer gibt es jetzt auch für den Mac
+- Songtext von Spotify neben dem großen Cover, mit T ein und aus
+- Unten rechts steht, welches Lied als Nächstes kommt
+- Strg + Tab wechselt zwischen offenen Apps
+- Neue Startanimation (abschaltbar) und viel ruhigere Töne

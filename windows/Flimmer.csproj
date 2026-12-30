@@ -24,9 +24,8 @@
   </ItemGroup>
   <!-- Oberfläche, Skripte und WebView2-Bibliotheken wandern in die EXE -->
   <ItemGroup>
-    <None Remove="ui\**;inject\**" />
-    <EmbeddedResource Include="ui\**\*"><LogicalName>ui/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)</LogicalName></EmbeddedResource>
-    <EmbeddedResource Include="inject\*.js" LogicalName="inject/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\app\ui\**\*"><LogicalName>ui/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="..\app\inject\*.js" LogicalName="inject/%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)\lib\net462\Microsoft.Web.WebView2.Core.dll" LogicalName="lib/Microsoft.Web.WebView2.Core.dll" />
     <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)\runtimes\win-x64\native\WebView2Loader.dll" LogicalName="lib/WebView2Loader.dll" />
   </ItemGroup>

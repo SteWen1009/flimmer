@@ -2,13 +2,14 @@
 // „Schließen“. Bei den ersten Malen blendet sich dort kurz ein, welche Tasten das tun.
 (() => {
   if (window.top !== window || window.__flimmerLeave) return;
-  const post = (m) => { try { window.chrome.webview.postMessage(m); } catch { /* ohne Flimmer */ } };
+  const MAC = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.flimmer);
+  const post = (m) => { try { (MAC ? window.webkit.messageHandlers.flimmer : window.chrome.webview).postMessage(m); } catch { /* ohne Flimmer */ } };
   let host = null, box = null, hideTimer = 0, edgeTimer = 0;
 
   const CSS = `
     :host { all: initial; position: fixed; inset: 0 0 auto 0; margin: 0; padding: 0; border: 0; width: 100%; height: 0; background: none; overflow: visible; z-index: 2147483647; }
     div { position: absolute; top: 0; left: 50%; display: flex; align-items: center; flex-wrap: wrap; justify-content: center; width: max-content; max-width: 94vw; box-sizing: border-box; gap: 6px; padding: 8px; border-radius: 0 0 18px 18px;
-      background: #0d100e; box-shadow: 0 10px 40px rgba(0,0,0,.6); font: 500 16px/1.2 'Segoe UI', sans-serif; color: #f0f3ee;
+      background: #0d100e; box-shadow: 0 10px 40px rgba(0,0,0,.6); font: 500 16px/1.2 'Segoe UI', system-ui, sans-serif; color: #f0f3ee;
       transform: translate(-50%, -110%); opacity: 0; transition: transform .2s cubic-bezier(.2,.8,.2,1), opacity .15s linear; pointer-events: none; white-space: nowrap; }
     div.on { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
     button { all: unset; cursor: pointer; padding: 11px 18px; border-radius: 11px; }
@@ -23,7 +24,7 @@
     sheet.replaceSync(CSS);
     root.adoptedStyleSheets = [sheet];
     box = document.createElement('div');
-    for (const [text, key, t] of [['Startseite', 'F2', 'goHome'], ['Schließen', 'F4', 'closeMe'], ['Schnellmenü', 'F1', 'menu']]) {
+    for (const [text, key, t] of [['Startseite', MAC ? '⌘ S' : 'F2', 'goHome'], ['Schließen', MAC ? '⌘ W' : 'F4', 'closeMe'], ['Schnellmenü', MAC ? '⌘ K' : 'F1', 'menu']]) {
       const b = document.createElement('button');
       const k = document.createElement('kbd');
       b.tabIndex = -1;

@@ -1,59 +1,70 @@
+<div align="center">
+
+<img src="windows/flimmer.svg" width="96" alt="">
+
 # Flimmer
 
-Ein Startbildschirm für Windows, bedient wie Apple TV oder PlayStation: Netflix, YouTube, Spotify, Twitch und rund 60 weitere Dienste in einer App.
+**Netflix, YouTube, Spotify, Twitch und rund 60 weitere Dienste in einer App.**<br>
+Dunkel, schlicht und bedient wie Apple TV oder PlayStation.
+
+<a href="https://github.com/SteWen1009/flimmer/releases/latest/download/Flimmer.exe"><img src="docs/windows.svg" alt="Für Windows laden" height="64"></a>&nbsp;&nbsp;
+<a href="https://github.com/SteWen1009/flimmer/releases/latest/download/Flimmer.dmg"><img src="docs/mac.svg" alt="Für Mac laden" height="64"></a>
+
+[Alle Versionen und Neuigkeiten](https://github.com/SteWen1009/flimmer/releases)
+
+<img src="docs/start.jpg" width="820" alt="Startbildschirm mit den Apps in einer Reihe, YouTube ist ausgewählt und leuchtet">
+
+</div>
 
 ## Installieren
 
-`Flimmer.exe` aus dem [neuesten Release](https://github.com/SteWen1009/flimmer/releases/latest) laden, starten, „Ja“ klicken. Danach meldet sich Flimmer selbst, wenn es ein Update gibt.
+Nur beim ersten Mal. Danach meldet sich Flimmer selbst, wenn es eine neue Version gibt: oben auf **Update installieren** klicken, fertig.
 
-Windows zeigt beim ersten Start eventuell „Der Computer wurde durch Windows geschützt“, weil die Datei nicht signiert ist: **Weitere Informationen → Trotzdem ausführen**.
+**Windows**
+
+1. `Flimmer.exe` laden und starten.
+2. Steht dort „Der Computer wurde durch Windows geschützt“: **Weitere Informationen**, dann **Trotzdem ausführen**.
+3. Bei der Frage nach der Installation auf **Ja**.
+
+**Mac**
+
+1. `Flimmer.dmg` laden, öffnen und Flimmer auf **Programme** ziehen.
+2. Flimmer aus dem Programme-Ordner starten. Beim ersten Mal hält macOS die App auf: auf **Fertig** klicken.
+3. **Systemeinstellungen → Datenschutz & Sicherheit** öffnen, ganz nach unten scrollen und bei Flimmer auf **Dennoch öffnen** klicken.
+
+Beide Meldungen kommen, weil Flimmer kein bezahltes Zertifikat hat.
+
+## Was es kann
+
+<img src="docs/cover.jpg" width="820" alt="Großes Cover mit Songtext daneben und dem nächsten Lied unten rechts">
+
+- **Alles in einem Fenster:** Jede App läuft direkt in Flimmer, ohne Tabs und Adressleiste.
+- **Mini-Player:** Gehst du zur Startseite, läuft das Video klein weiter.
+- **Großes Cover:** Klick auf das Cover unten links. Bei Spotify mit Songtext und dem nächsten Lied.
+- **Suche:** Einfach lostippen und auswählen, wo gesucht wird.
+- **Schnell wechseln:** Strg + Tab halten und durch die offenen Apps springen.
+- **Eigene Apps:** Jede Webseite lässt sich als Kachel dazulegen.
 
 ## Tasten
 
-| Taste | Am Startbildschirm | In einer App |
+| | Windows | Mac |
 | --- | --- | --- |
-| Pfeile, Enter | wählen, öffnen | wählen, anklicken |
-| Esc / Rücktaste | zurück | Vollbild verlassen / eine Seite zurück |
-| F1 | | Schnellmenü |
-| F2 oder Pos1 | | zum Startbildschirm, die App bleibt offen |
-| F4 | offene App schließen | App schließen und zum Startbildschirm |
-| Buchstaben | Suche starten | |
-| Leertaste | Wiedergabe pausieren / fortsetzen | gehört der App |
-| F3 / Rechtsklick | Optionen | |
-| F5 | | neu laden |
-| F11 | Vollbild oder Fenster | Vollbild oder Fenster |
+| Auswählen, öffnen | Pfeile, Enter | Pfeile, Enter |
+| Zur Startseite, die App bleibt offen | F2 | ⌘ S |
+| App schließen | F4 | ⌘ W |
+| Zwischen offenen Apps wechseln | Strg + Tab | ⌃ ⇥ |
+| Schnellmenü | F1 | ⌘ K |
+| Optionen zur Kachel | F3 oder Rechtsklick | ⌘ O oder Rechtsklick |
+| Wiedergabe pausieren (Startseite) | Leertaste | Leertaste |
+| Songtext ein und aus (großes Cover) | T | T |
+| Suche | lostippen | lostippen |
+| Neu laden | F5 | ⌘ R |
+| Vollbild oder Fenster | F11 | ⌃ ⌘ F |
 
-Maus: An den oberen Rand fahren, dort erscheinen „Startseite“ und „Schließen“.
+Mit der Maus: In einer App an den oberen Rand fahren, dort erscheinen „Startseite“ und „Schließen“. Ein Xbox-Controller geht auch.
 
-Läuft beim Verlassen ein Video, spielt es unten links klein weiter. Klick darauf macht es wieder groß, ein Klick auf das Cover der Musik zeigt sie im Vollbild.
+---
 
-Controller: Steuerkreuz oder Stick, A öffnet, B geht zurück, Menü-Taste für das Schnellmenü, Ansicht-Taste zum Startbildschirm.
+Du willst mitbauen? [So ist Flimmer aufgebaut](docs/ENTWICKLUNG.md).
 
-## Neue Version veröffentlichen
-
-1. Nummer in `version.txt` erhöhen
-2. Neuigkeiten in `NEU.md` schreiben (stehen in der App beim Update)
-3. Auf `main` pushen
-
-GitHub testet, baut und veröffentlicht das Release. Installierte Kopien finden es beim nächsten Start oder nach spätestens 20 Minuten.
-
-## Aufbau
-
-| Ordner | Inhalt |
-| --- | --- |
-| `src/*.cs` | Windows-Programm (.NET Framework 4.8, WebView2). Jede App läuft in einem eigenen Browserfeld ohne Browser-Oberfläche |
-| `src/ui` | Startbildschirm und Schnellmenü. Apps stehen in `catalog.js`, Töne in `sound.js` |
-| `src/inject` | Skripte in den Apps: Pfeiltasten (`nav.js`), Medien und Controller (`media.js`), YouTube am Fernseher (`tv.js`) |
-| `test` | Tests der Oberfläche: `npm install`, dann `npm test` |
-
-Schneller Probelauf auf Windows: Zweig `schnell` pushen, `[mini]` oder zum Beispiel `[netflix,joyn]` (Suche) in der Commit-Nachricht. Ergebnis liegt im Zweig `probe-schnell`.
-
-Bauen: `dotnet build src/Flimmer.csproj -c Release -o out`
-
-Einstellungen, Anmeldungen und Logdatei liegen unter `%LOCALAPPDATA%\Flimmer`.
-
-## Dank und Hinweise
-
-Die Fernseh-Ansicht von YouTube baut auf Erkenntnissen aus [VacuumTube](https://github.com/shy1132/VacuumTube) (MIT) auf. Schriften: Anybody und Instrument Sans (SIL Open Font License).
-
-Flimmer gehört zu keinem der Dienste. Namen und Icons gehören ihren Inhabern, die Icons lädt die App direkt vom jeweiligen Dienst. Abos und Konten brauchst du wie gewohnt.
+<sub>Flimmer gehört zu keinem der Dienste. Namen und Icons gehören ihren Inhabern, die Icons lädt die App direkt vom jeweiligen Dienst. Abos und Konten brauchst du wie gewohnt.</sub>

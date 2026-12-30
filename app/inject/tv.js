@@ -3,7 +3,7 @@
 (() => {
   if (window.top !== window || window.__flimmerTv) return;
   window.__flimmerTv = true;
-  const post = (m) => { try { window.chrome.webview.postMessage(m); } catch { /* ohne Flimmer */ } };
+  const post = (m) => { try { (window.webkit && window.webkit.messageHandlers ? window.webkit.messageHandlers.flimmer : window.chrome.webview).postMessage(m); } catch { /* ohne Flimmer */ } };
 
   // Fernseher lehnen unsinnige Werte (z. B. 9999 Bilder pro Sekunde) ab, Chromium
   // nickt alles durch. YouTube hält das Gerät dann für schwach und liefert nur 720p.

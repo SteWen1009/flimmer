@@ -1,6 +1,6 @@
 import { CATALOG, CATEGORIES, DEFAULT_PINS, OWN_COLORS } from './catalog.js';
-import { send, onMessage } from './host.js';
-import { play, configureSound } from './sound.js';
+import { send, onMessage, isMac, keyName } from './host.js';
+import { play, configureSound, hush } from './sound.js';
 import { ARROWS, nearest, throttle } from './focus.js';
 import { startPad } from './pad.js';
 import { loadLogo, putLogo } from './logo.js';
@@ -20,7 +20,7 @@ const DEFAULTS = {
   opened: 0,               // wie oft schon etwas geöffnet wurde (für den Tasten-Hinweis)
   settings: {
     sound: true, volume: 60, youtubeView: 'web', appleTv: 'app', arrows: true, pauseMusic: true,
-    zoom: 100, fullscreen: true, mini: true,
+    zoom: 100, fullscreen: true, mini: true, lyrics: true, intro: true,
   },
 };
 let state = structuredClone(DEFAULTS);
@@ -99,7 +99,7 @@ function tube(app) {
 
 function keys(...pairs) {
   const f = document.createDocumentFragment();
-  for (const [k, v] of pairs) f.append(el('kbd', {}, k), v);
+  for (const [k, v] of pairs) f.append(el('kbd', {}, keyName(k)), v);
   return f;
 }
 
@@ -171,7 +171,7 @@ function paintHome() {
   const run = running.find((r) => r.id === app.id);
   $('#note').replaceChildren(note || (run ? (run.playing ? 'Spielt gerade' : 'Noch offen') : ''));
   if (run && !note) {
-    const x = el('button', { class: 'close', tabIndex: -1, on: { click: () => { goZone('row', index, true); key('F4', false); } } }, 'Schließen', el('kbd', {}, 'F4'));
+    const x = el('button', { class: 'close', tabIndex: -1, on: { click: () => { goZone('row', index, true); key('F4', false); } } }, 'Schließen', el('kbd', {}, keyName('F4')));
     $('#note').append(x);
   }
   $('#hints').className = 'keys';
@@ -237,9 +237,7 @@ function goZone(z, i, quiet) {
   if (z === 'row') index = i;
   if (z === 'top') topIndex = i;
   if (z === 'player') ctlIndex = i;
-  if (!quiet && before !== `${zone}${index}${topIndex}${ctlIndex}`) {
-    play('move', z === 'row' ? i / Math.max(1, rowApps().length - 1) : z === 'top' ? 0.9 : 0.1);
-  }
+  if (!quiet && before !== `${zone}${index}${topIndex}${ctlIndex}`) play('move');
   paintHome();
 }
 
@@ -324,6 +322,7 @@ function openApp(app, from, go, fill) {
   if (opening) return;
   opening = app.id;
   note = null;
+  askLyrics();
   play('open');
   state.last = app.id;
   state.opened = (state.opened || 0) + 1;
@@ -393,7 +392,7 @@ function pick(node, quiet) {
     else if (under > 0) sc.scrollTop -= under;
   }
   if (node.dataset.color) light(node.dataset.color);
-  if (!quiet) play('move', node.getBoundingClientRect().left / innerWidth);
+  if (!quiet) play('move');
 }
 
 function moveSpot(dir) {
@@ -407,6 +406,7 @@ function show(name, quiet) {
   view = name;
   body.dataset.view = name;
   spot = null;
+  askLyrics();
   if (name === 'home') {
     buildRow();
     paintPlayer();
@@ -478,7 +478,7 @@ function buildSettings() {
       const i = list.findIndex(([v]) => v === s[key]);
       const j = i + d;
       if (j < 0 || j >= list.length) return play('edge');
-      s[key] = list[j][0]; play('move', j / list.length); save();
+      s[key] = list[j][0]; play('move'); save();
     };
     return option({
       title, text, step, value: () => (list.find(([v]) => v === s[key]) || list[0])[1],
@@ -492,7 +492,7 @@ function buildSettings() {
   const vol = (d) => {
     const v = Math.max(10, Math.min(100, s.volume + d * 10));
     if (v === s.volume) return play('edge');
-    s.volume = v; sound(); play('move', v / 100); save();
+    s.volume = v; sound(); play('on'); save();
   };
 
   const rows = [
@@ -502,18 +502,20 @@ function buildSettings() {
     toggle('Pfeiltasten in Apps', 'Netflix, Twitch und andere Webseiten mit den Pfeiltasten bedienen', 'arrows'),
     el('h2', {}, 'Wiedergabe'),
     choice('YouTube', 'Normale Webseite, oder die Fernseh-Ansicht wie auf der Konsole (nur fürs Breitbild)', 'youtubeView', [['web', 'Webseite'], ['tv', 'Fernseh-Ansicht']]),
-    choice('Apple TV', 'Windows-App von Apple: auch gekaufte und geliehene Filme. Webseite: nur mit Abo', 'appleTv', [['app', 'Windows-App'], ['web', 'Webseite']]),
+    choice('Apple TV', `${isMac ? 'Mac' : 'Windows'}-App von Apple: auch gekaufte und geliehene Filme. Webseite: nur mit Abo`, 'appleTv', [['app', isMac ? 'Mac-App' : 'Windows-App'], ['web', 'Webseite']]),
     toggle('Mini-Player', 'Videos klein weiterlaufen lassen, wenn du zur Startseite gehst', 'mini'),
     toggle('Musik pausieren, wenn ein Video läuft', '', 'pauseMusic'),
+    toggle('Songtext neben dem Cover', 'Nur bei Spotify. Im großen Cover auch mit T', 'lyrics'),
     choice('Größe in Apps', 'Größer ist angenehmer, wenn du weiter weg sitzt', 'zoom', [[100, '100 %'], [110, '110 %'], [125, '125 %'], [150, '150 %']]),
     el('h2', {}, 'Fenster'),
-    toggle('Im Vollbild starten', 'Mit F11 wechselst du jederzeit', 'fullscreen'),
+    toggle('Im Vollbild starten', `Mit ${keyName('F11')} wechselst du jederzeit`, 'fullscreen'),
+    toggle('Startanimation', 'Jede Taste überspringt sie', 'intro'),
     env.screens > 1 ? option({ title: 'Auf den anderen Bildschirm wechseln', run: () => { play('on'); send({ t: 'nextScreen' }); } }) : null,
     option({
-      title: 'Mit Windows starten', value: () => env.autostart,
+      title: isMac ? 'Beim Anmelden starten' : 'Mit Windows starten', value: () => env.autostart,
       run: () => { env.autostart = !env.autostart; play(env.autostart ? 'on' : 'off'); send({ t: 'autostart', on: env.autostart }); },
     }),
-    option({
+    isMac ? null : option({
       title: 'Verknüpfung am Desktop anlegen', value: () => (env.shortcut ? 'Angelegt' : ''),
       run: () => { env.shortcut = true; play('on'); send({ t: 'shortcut' }); },
     }),
@@ -697,9 +699,11 @@ function buildNow() {
   coverUrl = null;
   unmark(0);
   for (const i of $$('#now .cover img')) { i.classList.remove('on'); i.hidden = true; }
+  delete $('#now').dataset.open;
   paintNow();
   placeNowLight();
   wakeNow();
+  $('#now').dataset.open = '1';
 }
 
 function paintNow() {
@@ -711,6 +715,8 @@ function paintNow() {
   $('.who', box).textContent = now.artist || app.name;
   $('.btn', box).textContent = `${app.name} öffnen`;
   box.classList.toggle('playing', !!now.playing);
+  paintWords();
+  paintNext();
   paintLine();
   const url = safeArt(now);
   if (url === coverUrl) return;
@@ -798,6 +804,153 @@ function options(app) {
   ]);
 }
 
+// Songtext und nächstes Lied ---------------------------------------------------------
+
+const TEXTED = 'spotify';     // nur Spotify nennt Text und Warteschlange
+let words = null;             // { title, synced, by, lines: [[ms, text]] }
+let queue = { title: '', items: [] };
+let lyricsAsked = false;
+let lineAt = -2;
+let lineTimer = 0;
+
+/** Der Text wird nur geholt, solange das große Cover offen und der Songtext eingeschaltet ist. */
+function askLyrics() {
+  const now = nowPlaying();
+  const on = view === 'now' && !opening && state.settings.lyrics && !!now && now.id === TEXTED;
+  if (on === lyricsAsked) return;
+  lyricsAsked = on;
+  send({ t: 'lyrics', id: TEXTED, on });
+}
+
+function takeLyrics(m) {
+  const lines = (Array.isArray(m.lines) ? m.lines : []).slice(0, 500).map((l) => [Number(l && l[0]) || 0, String((l && l[1]) || '').slice(0, 300)]);
+  words = { title: String(m.title || ''), synced: !!m.synced, by: String(m.by || '').slice(0, 60), lines };
+  if (view === 'now') paintNow();
+}
+
+function takeQueue(m) {
+  queue = {
+    title: String(m.title || ''),
+    items: (Array.isArray(m.items) ? m.items : []).slice(0, 6).map((s) => ({ title: String(s.title || '').slice(0, 200), artist: String(s.artist || '').slice(0, 200), art: String(s.art || '') })),
+  };
+  if (view === 'now') paintNow();
+}
+
+const hasWords = (now) => !!(words && now && now.id === TEXTED && words.title === now.title && words.lines.length);
+
+let wordsShown = null;
+let textOn = false;
+function paintWords() {
+  const now = nowPlaying(), box = $('#now'), b = $('#words');
+  askLyrics();
+  const mine = !!now && now.id === TEXTED, on = mine && state.settings.lyrics && hasWords(now);
+  // Ohne Songtext zu diesem Lied gibt es auch nichts zum Umschalten
+  b.hidden = !mine || (state.settings.lyrics && !on);
+  b.title = b.ariaLabel = `Songtext ${state.settings.lyrics ? 'ausblenden' : 'einblenden'} (T)`;
+  const key = on ? words : null;
+  if (key === wordsShown && textOn === on) return paintLyrics();
+  const switching = textOn !== on;
+  wordsShown = key;
+  textOn = on;
+  const change = () => {
+    if (textOn !== on) return;      // inzwischen schon wieder anders
+    box.classList.toggle('text', on);
+    box.classList.toggle('free', on && !words.synced);
+    if (on) {
+      $('#lyrics div').replaceChildren(...words.lines.map(([, t]) => el('p', {}, t || '♪')), ...(words.by ? [el('small', {}, `Songtext von ${words.by}`)] : []));
+      $('#lyrics').scrollTop = 0;
+    }
+    lineAt = -2;
+    paintLyrics();
+    placeNowLight();
+  };
+  // Cover und Titel gleiten an ihren neuen Platz, statt zu springen
+  if (switching && !calm && document.startViewTransition && box.dataset.open) {
+    const t = document.startViewTransition(change);
+    for (const p of [t.ready, t.finished, t.updateCallbackDone]) p.catch(() => {});      // abgelöst von der nächsten
+  } else change();
+  return undefined;
+}
+
+function paintLyrics() {
+  clearTimeout(lineTimer);
+  const now = nowPlaying();
+  if (view !== 'now' || !$('#now').classList.contains('text') || !words || !words.synced) return;
+  const pos = (now.pos + (now.playing ? (performance.now() - seenAt) / 1000 : 0)) * 1000 + 180;
+  let i = -1;
+  while (i + 1 < words.lines.length && words.lines[i + 1][0] <= pos) i++;
+  if (i !== lineAt) {
+    const jump = lineAt === -2;
+    lineAt = i;
+    const box = $('#lyrics div'), ps = $$('p', box);
+    ps.forEach((p, j) => { p.classList.toggle('on', j === i); p.classList.toggle('past', j < i); });
+    const at = ps[Math.max(0, i)], h = $('#lyrics').clientHeight;
+    box.classList.toggle('jump', jump);
+    box.style.setProperty('--y', `${Math.round(h * 0.4 - at.offsetTop - at.offsetHeight / 2)}px`);
+  }
+  const next = words.lines[i + 1];
+  if (now.playing && next) lineTimer = setTimeout(paintLyrics, Math.max(30, Math.min(1000, next[0] - pos)));
+}
+
+function toggleWords() {
+  const now = nowPlaying();
+  if (!now || now.id !== TEXTED) return play('edge');
+  state.settings.lyrics = !state.settings.lyrics;
+  save();
+  play(state.settings.lyrics ? 'on' : 'off');
+  return paintNow();
+}
+
+function paintNext() {
+  const now = nowPlaying(), box = $('#next');
+  const items = now && now.id === TEXTED && queue.title === now.title ? queue.items : [];
+  box.hidden = !items.length;
+  $('#now').classList.toggle('more', !!items.length);
+  const key = JSON.stringify(items);
+  if (!items.length || box.dataset.key === key) return;
+  box.dataset.key = key;
+  const pic = (n, s) => { n.style.backgroundImage = safeArt(s) ? `url("${s.art}")` : ''; return n; };
+  pic($('button i', box), items[0]);
+  $('b', box).textContent = items[0].title;
+  $('button', box).title = items[0].artist ? `${items[0].title}, ${items[0].artist}` : items[0].title;
+  $('ol', box).replaceChildren(...items.slice(1).reverse().map((s) => el('li', {}, pic(el('i'), s), el('span', {}, el('b', {}, s.title), s.artist ? el('small', {}, s.artist) : null))));
+}
+
+// Startanimation ----------------------------------------------------------------------
+// Ein Strich, eine Röhre, das Licht geht an, und die Röhre wird zur ausgewählten Kachel.
+
+let introEnd = null;
+function intro() {
+  const box = $('#intro'), t = $('.tube', box), glow = $('.glow', box), name = $('.n', box);
+  if (calm) return;
+  box.hidden = false;
+  body.classList.add('intro');
+  play('intro');
+  const runs = [];
+  const go = (n, frames, options) => { const a = n.animate(frames, { fill: 'both', ...options }); runs.push(a); return a; };
+  const snap = 'cubic-bezier(.2,.85,.2,1)';
+  go(t, [{ transform: 'scale(0, .012)', filter: 'brightness(2.4)' }, { transform: 'scale(1, .012)', filter: 'brightness(2.4)', offset: 0.45 }, { transform: 'scale(1, 1)', filter: 'brightness(1)' }], { duration: 620, delay: 160, easing: snap });
+  go(name, [{ opacity: 0, fontStretch: '60%' }, { opacity: 1, fontStretch: '118%' }], { duration: 900, delay: 520, easing: snap });
+  go(glow, [{ opacity: 0 }, { opacity: 0.35, offset: 0.12 }, { opacity: 0.12, offset: 0.2 }, { opacity: 0.6, offset: 0.4 }, { opacity: 0.5 }], { duration: 1500, delay: 420 });
+
+  const finish = (skip) => {
+    if (!introEnd) return;
+    introEnd = null;
+    clearTimeout(timer);
+    if (skip) hush();
+    body.classList.remove('intro');
+    const target = $('#row .tube.big') || $('#row .tube'), a = t.getBoundingClientRect(), b = target.getBoundingClientRect();
+    const ms = skip ? 160 : 520;
+    if (!skip) t.animate([{ transform: 'none' }, { transform: `translate(${b.left + b.width / 2 - a.left - a.width / 2}px, ${b.top + b.height / 2 - a.top - a.height / 2}px) scale(${b.width / a.width}, ${b.height / a.height})` }], { duration: ms, easing: 'cubic-bezier(.3,.7,.1,1)', fill: 'forwards' });
+    box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, delay: skip ? 0 : 200, fill: 'forwards', easing: 'linear' }).onfinish = () => { box.hidden = true; box.getAnimations({ subtree: true }).forEach((x) => x.cancel()); runs.forEach((x) => x.cancel()); };
+  };
+  introEnd = finish;
+  const timer = setTimeout(() => finish(false), 1980);
+}
+for (const t of ['keydown', 'mousedown', 'wheel']) {
+  addEventListener(t, (e) => { if (introEnd) { e.stopImmediatePropagation(); if (t !== 'wheel') e.preventDefault(); introEnd(true); } }, { capture: true, passive: t === 'wheel' });
+}
+
 // Eingaben ------------------------------------------------------------------
 
 function goBack() {
@@ -815,6 +968,7 @@ function key(k, repeat) {
   if (k === 'Escape' || k === 'Back') { if (!repeat) goBack(); return true; }
   if (opening || (sheet && sheet.locked)) return true;
   if (k === 'Space') { if (!repeat) togglePlay(); return true; }
+  if (k === 'Words') { if (!repeat) toggleWords(); return true; }
   if (ARROWS[k]) {
     if (!pace(repeat)) return true;
     if (view === 'now') mark();
@@ -856,6 +1010,7 @@ addEventListener('keydown', (e) => {
     if (k === ' ') k = 'Space';
     if (k === 'Backspace') k = 'Back';
     if (k === 'F3' || k === 'ContextMenu') k = 'Options';
+    if (view === 'now' && !sheet && !opening && (k === 't' || k === 'T')) k = 'Words';
     // Einfach lostippen: Jeder Buchstabe startet die Suche
     if (k.length === 1 && /[\p{L}\p{N}]/u.test(k) && !sheet && !opening && ['home', 'apps', 'now', 'search'].includes(view)) {
       e.preventDefault();
@@ -870,17 +1025,19 @@ addEventListener('keydown', (e) => {
 $$('#top button').forEach((n) => { n.tabIndex = -1; n.addEventListener('click', () => { goZone('top', topButtons().indexOf(n), true); activate(); }); });
 // Mit der Maus gedrückt bleibt nichts markiert, markiert wird nur beim Steuern mit den Pfeiltasten.
 $$('#player button').forEach((n) => { n.tabIndex = -1; n.addEventListener('click', () => { if (zone === 'player') goZone('row', index, true); media(n.dataset.media); }); });
-$$('#now button').forEach((n) => {
+$$('#now button[data-media]').forEach((n) => {
   n.tabIndex = -1;
   n.addEventListener('click', (e) => {
-    pick(n, true);
+    if (n.dataset.f) pick(n, true);
     if (e.detail) unmark(0);      // echter Mausklick, bei Enter ist detail 0
     media(n.dataset.media);
   });
 });
 // Klick aufs Cover oder daneben schließt die Ansicht. Die Lücken zwischen den Knöpfen zählen nicht,
 // sonst wäre knapp daneben gleich ganz zu.
-$('#now').addEventListener('click', (e) => { if (!e.target.closest('button, .ctl')) goBack(); });
+$('#now').addEventListener('click', (e) => { if (!e.target.closest('button, .ctl, #next')) goBack(); });
+$('#words').tabIndex = $('#next button').tabIndex = -1;
+$('#words').addEventListener('click', () => toggleWords());
 $('#scrim').addEventListener('click', () => closeSheet());
 addEventListener('contextmenu', (e) => e.preventDefault());
 // Maus: Rad blättert, Zurück-Taste geht zurück, Zeiger verschwindet von selbst.
@@ -899,7 +1056,7 @@ addEventListener('mousemove', () => {
   clearTimeout(idle);
   idle = setTimeout(() => body.classList.add('no-cursor'), 3000);
 });
-addEventListener('resize', () => { if (view === 'home') layoutRow(); else if (view === 'now') placeNowLight(); sendSlot(); });
+addEventListener('resize', () => { if (view === 'home') layoutRow(); else if (view === 'now') { placeNowLight(); lineAt = -2; paintLyrics(); } sendSlot(); });
 for (const t of ['keydown', 'mousemove', 'mousedown']) addEventListener(t, wakeNow, true);
 
 startPad((k, repeat) => {
@@ -940,7 +1097,7 @@ onMessage((m) => {
     if (env.updated) note = `Flimmer ist jetzt auf Version ${env.version}`;
     buildRow(); paintPlayer(); paintHome();
     askIcons(state.pinned.map(find));
-    play('start');
+    if (env.intro && state.settings.intro) intro();
   }
   if (m.t === 'running') {
     running = m.apps || [];
@@ -952,7 +1109,9 @@ onMessage((m) => {
     if (view === 'now') paintNow();
   }
   if (m.t === 'home') backHome(m.id, m.message, m.silent);
-  if (m.t === 'shown') { opening = null; if (view !== 'home') { view = 'home'; body.dataset.view = 'home'; buildRow(); } }
+  if (m.t === 'shown') { opening = null; if (view !== 'home') { view = 'home'; body.dataset.view = 'home'; buildRow(); } askLyrics(); }
+  if (m.t === 'lyrics') takeLyrics(m);
+  if (m.t === 'queue') takeQueue(m);
   if (m.t === 'icon') {
     if (m.own) ownLogo.add(m.id); else ownLogo.delete(m.id);
     if (!m.v) { logos.delete(m.id); return; }
@@ -973,7 +1132,7 @@ onMessage((m) => {
     if (m.asked) play(m.state === 'new' ? 'sheet' : 'off');
   }
   if (m.t === 'updateProgress') updateProgress(m.percent);
-  if (m.t === 'sound') play(m.name, m.arg);
+  if (m.t === 'sound') play(m.name);
   if (m.t === 'pad') key(m.key, false);
 });
 

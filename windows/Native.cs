@@ -22,6 +22,14 @@ namespace Flimmer
         [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
         [DllImport("user32.dll")] private static extern void mouse_event(uint flags, int x, int y, int data, UIntPtr extra);
 
+        [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+        [DllImport("user32.dll")] private static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+
+        internal static bool CtrlDown => (GetAsyncKeyState(0x11) & 0x8000) != 0;
+
+        /// <summary>Hält eine Taste oder lässt sie los, nur für den Probelauf.</summary>
+        internal static void Hold(byte key, bool down) => keybd_event(key, 0, down ? 0u : 2u, UIntPtr.Zero);
+
         /// <summary>Echter Mausklick, nur für den Probelauf.</summary>
         internal static void Click(int x, int y)
         {
@@ -46,6 +54,6 @@ namespace Flimmer
 
     internal static class Keys
     {
-        internal const uint Escape = 0x1B, Home = 0x24, F1 = 0x70, F2 = 0x71, F4 = 0x73, F5 = 0x74, F11 = 0x7A, BrowserBack = 0xA6;
+        internal const uint Tab = 0x09, Escape = 0x1B, Home = 0x24, F1 = 0x70, F2 = 0x71, F4 = 0x73, F5 = 0x74, F11 = 0x7A, BrowserBack = 0xA6;
     }
 }

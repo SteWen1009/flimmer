@@ -15,7 +15,8 @@ permissions:
   contents: write
 
 jobs:
-  update:
+  windows:
+    name: Windows
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: windows-latest
     timeout-minutes: 12
@@ -58,14 +59,49 @@ jobs:
           Get-Process Flimmer -ErrorAction SilentlyContinue | Stop-Process
           if ($nachher -notlike "$neu*" -or $laeuft -ne 1) { throw "Update hat nicht geklappt" }
 
+      - uses: actions/checkout@v5
+        if: always()
+        with: { path: repo }
       - name: Bilder ablegen
         if: always()
-        shell: pwsh
+        shell: bash
+        run: bash repo/.github/ablegen.sh bilder updatetest "Updatetest"
+
+  # Am Mac gibt es keine Bedienhilfe zum Klicken. Darum bekommt die neueste Version hier eine alte
+  # Nummer und soll sich mit demselben Code wie über den Knopf selbst aktualisieren.
+  mac:
+    name: Mac
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: macos-26
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Von einer alten auf die neueste Version
         run: |
-          cd bilder
-          git init -q -b updatetest
-          git config user.name "Flimmer Probelauf"
-          git config user.email "probelauf@users.noreply.github.com"
-          git add -A
-          git commit -qm "Updatetest"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" updatetest
+          mkdir bilder
+          neu=$(gh release view --json tagName --jq .tagName | tr -d v)
+          gh release download -p Flimmer.dmg
+          hdiutil attach -quiet -nobrowse -mountpoint disk Flimmer.dmg
+          app=/Applications/Flimmer.app; plist=$app/Contents/Info.plist
+          ditto disk/Flimmer.app $app
+          hdiutil detach -quiet disk
+          plutil -replace CFBundleShortVersionString -string 0.9.0 $plist
+          codesign --force --sign - $app
+          vorher=$(plutil -extract CFBundleShortVersionString raw $plist)
+          open --env FLIMMER_TESTTOKEN="$GH_TOKEN" $app --args --updatetest
+          for i in $(seq 1 60); do sleep 2; [ "$(plutil -extract CFBundleShortVersionString raw $plist 2>/dev/null)" = "$neu" ] && break; done
+          sleep 12
+          screencapture -x bilder/nach-update.png || true
+          nachher=$(plutil -extract CFBundleShortVersionString raw $plist)
+          laeuft=$(pgrep -x Flimmer | wc -l | tr -d ' ')
+          reste=$(ls -A /Applications | grep -i flimmer | tr '\n' ' ')
+          echo "vorher $vorher, nachher $nachher, laufende Programme $laeuft, Ordner: $reste" | tee bilder/ergebnis.txt
+          cp "$HOME/Library/Application Support/Flimmer/flimmer.log" bilder/ || true
+          pkill -x Flimmer || true
+          [ "$nachher" = "$neu" ] && [ "$laeuft" = 1 ]
+      - name: Bilder ablegen
+        if: always()
+        run: bash .github/ablegen.sh bilder updatetest-mac "Updatetest Mac"

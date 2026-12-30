@@ -9,7 +9,7 @@ const file = (p) => readFile(new URL(p, root), 'utf8');
 let browser, ui, pages;
 
 before(async () => {
-  ui = await serve(new URL('src/ui', root).pathname.replace(/^\/([A-Z]:)/, '$1'));
+  ui = await serve(new URL('app/ui', root).pathname.replace(/^\/([A-Z]:)/, '$1'));
   pages = await serve(new URL('test', root).pathname.replace(/^\/([A-Z]:)/, '$1'));
   browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : { channel: 'msedge' });
 });
@@ -133,7 +133,7 @@ test('Apple TV startet die Windows-App, auf Wunsch die Webseite', async () => {
 });
 
 test('Katalog: Kennungen eindeutig, Adressen gültig, Schrift lesbar', async () => {
-  const { CATALOG, CATEGORIES, DEFAULT_PINS } = await import('../src/ui/catalog.js');
+  const { CATALOG, CATEGORIES, DEFAULT_PINS } = await import('../app/ui/catalog.js');
   const ids = CATALOG.map((a) => a.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const p of DEFAULT_PINS) assert.ok(ids.includes(p));
@@ -305,6 +305,191 @@ test('Großes Cover: Knöpfe bleiben nicht markiert, Klick daneben schließt', a
   assert.deepEqual(p.errors, []);
 });
 
+const SONG = { id: 'spotify', playing: true, title: 'Lied', artist: 'Band', art: '', dur: 200, pos: 10 };
+const WORDS = { t: 'lyrics', id: 'spotify', title: 'Lied', synced: true, by: 'Dienst', lines: [[0, 'Eins'], [9000, 'Zwei'], [13500, 'Drei'], [60000, '']] };
+
+test('Songtext: erscheint neben dem Cover, läuft mit und lässt sich ausschalten', async () => {
+  const p = await shell();
+  await p.recv({ t: 'running', apps: [SONG] });
+  assert.equal((await p.sent('lyrics')).length, 0, 'geholt wird erst im großen Cover');
+  await p.click('#player .art');
+  assert.deepEqual(await p.sent('lyrics'), [{ t: 'lyrics', id: 'spotify', on: true }]);
+  assert.equal(await p.isVisible('#words'), false, 'ohne Text kein Schalter');
+  await p.recv({ ...WORDS, title: 'Anderes Lied' });
+  assert.equal(await p.isVisible('#lyrics'), false);
+  await p.recv(WORDS);
+  await p.waitForTimeout(700);
+  assert.equal(await p.textContent('#lyrics p.on'), 'Zwei');
+  await p.waitForTimeout(3200);
+  assert.equal(await p.textContent('#lyrics p.on'), 'Drei');
+  assert.equal(await p.textContent('#lyrics p.past'), 'Eins');
+  const right = await p.evaluate(() => document.querySelector('#lyrics').getBoundingClientRect().left > document.querySelector('#now .cover').getBoundingClientRect().right);
+  assert.ok(right);
+  await p.press('t');
+  await p.waitForTimeout(700);
+  assert.equal(await p.isVisible('#lyrics'), false);
+  assert.equal((await p.saved()).settings.lyrics, false);
+  assert.equal((await p.sent('lyrics')).at(-1).on, false);
+  await p.click('#words');
+  await p.waitForTimeout(700);
+  assert.equal(await p.isVisible('#lyrics'), true);
+  // Nächstes Lied ohne Text: alles wie ohne Songtext
+  await p.recv({ t: 'running', apps: [{ ...SONG, title: 'Neu' }] });
+  await p.recv({ ...WORDS, title: 'Neu', lines: [] });
+  await p.waitForTimeout(700);
+  assert.equal(await p.isVisible('#lyrics'), false);
+  assert.equal(await p.isVisible('#words'), false);
+  await p.press('Escape');
+  assert.equal((await p.sent('lyrics')).at(-1).on, false);
+  assert.deepEqual(p.errors, []);
+});
+
+test('Als Nächstes: Lied unten rechts, Warteschlange beim Draufzeigen, Klick springt weiter', async () => {
+  const p = await shell();
+  await p.recv({ t: 'running', apps: [SONG] });
+  await p.click('#player .art');
+  assert.equal(await p.isVisible('#next'), false);
+  await p.recv({ t: 'queue', id: 'spotify', title: 'Lied', items: [{ title: 'Zwei', artist: 'B', art: '' }, { title: 'Drei', artist: 'C', art: '' }] });
+  assert.equal(await p.textContent('#next b'), 'Drei');      // Liste steht über dem nächsten Lied
+  assert.equal(await p.textContent('#next button b'), 'Zwei');
+  const at = await p.evaluate(() => { const r = document.querySelector('#next button').getBoundingClientRect(); return [innerWidth - r.right, innerHeight - r.bottom]; });
+  assert.ok(at[0] < 100 && at[1] < 60, String(at));
+  await p.hover('#next button');
+  await p.waitForTimeout(350);
+  assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('#next ol')).opacity), '1');
+  await p.click('#next button');
+  assert.equal((await p.sent('media')).at(-1).cmd, 'nexttrack');
+  assert.equal(await p.evaluate(() => document.body.dataset.view), 'now', 'die Ansicht bleibt offen');
+  await p.recv({ t: 'running', apps: [{ ...SONG, title: 'Zwei' }] });
+  assert.equal(await p.isVisible('#next'), false, 'alte Warteschlange verschwindet');
+  assert.deepEqual(p.errors, []);
+});
+
+test('Startanimation: nur beim Start, jede Taste überspringt sie ohne weitere Wirkung', async () => {
+  const p = await shell(null, { intro: true });
+  assert.equal(await p.isVisible('#intro'), true);
+  await p.press('ArrowRight');
+  await p.waitForTimeout(400);
+  assert.equal(await p.isVisible('#intro'), false);
+  assert.equal(await p.lit(), 'Netflix');
+  await p.press('ArrowRight');
+  assert.equal(await p.lit(), 'Spotify');
+  const q = await shell(null, { intro: true });
+  await q.waitForTimeout(3000);
+  assert.equal(await q.isVisible('#intro'), false);
+  const off = await shell({ v: 1, pinned: ['netflix'], settings: { intro: false } }, { intro: true });
+  assert.equal(await off.isVisible('#intro'), false);
+  assert.deepEqual([...p.errors, ...q.errors], []);
+});
+
+test('Schnell wechseln: Karte zeigt offene Apps und folgt der Auswahl', async () => {
+  const p = await browser.newPage({ viewport: { width: 608, height: 206 } });
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.goto(ui.url + 'bar.html');
+  const recv = (m) => p.evaluate((x) => window.__recv(x), m);
+  await recv({ t: 'switchIndex', index: 1 });
+  await recv({ t: 'switch', index: 1, state: null, apps: [{ id: 'spotify', title: 'Lied', artist: 'Band', playing: true }, { id: '' }, { id: 'twitch' }] });
+  assert.deepEqual(await p.$$eval('#switch .n', (l) => l.map((n) => n.textContent)), ['Spotify', 'Startseite', 'Twitch']);
+  assert.equal(await p.textContent('#switch .lit .n'), 'Startseite');
+  await recv({ t: 'switchIndex', index: 0 });
+  assert.equal(await p.textContent('#switch p'), 'SpotifyLied, Band');
+  await p.click('#switch .tube:last-child');
+  assert.deepEqual(await p.evaluate(() => window.__sent.filter((m) => m.t === 'switchTo')), [{ t: 'switchTo', id: 'twitch' }]);
+  await recv({ t: 'switchEnd' });
+  assert.equal(await p.isVisible('#switch'), false);
+  assert.deepEqual(errors, []);
+});
+
+test('Spotify: liest Songtext und Warteschlange mit, ohne die Seite zu stören', async () => {
+  const id = (c) => c.repeat(22);
+  const p = await browser.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.exposeFunction('melde', () => {});
+  await p.addInitScript(() => { window.__post = []; window.chrome = window.chrome || {}; window.chrome.webview = { postMessage: (m) => window.__post.push(m) }; });
+  await p.addInitScript(await file('app/inject/spotify.js'));
+  const page = `<!doctype html><div data-testid="now-playing-widget"><a id="lied" href="/album/x?highlight=spotify:track:${id('a')}">Lied</a></div><main>Playlist</main>
+    <button data-testid="lyrics-button">Text</button><script>
+    window.klicks = 0; window.gelesen = [];
+    const lade = async () => { const t = decodeURIComponent(lied.getAttribute('href')).split('track:')[1]; const r = await fetch('https://spclient.wg.spotify.com/color-lyrics/v2/track/' + t + '?format=json'); gelesen.push(r.ok ? (await r.json()).lyrics.lines.length : r.status); };
+    window.offen = false;
+    document.querySelector('button').onclick = () => { klicks++; offen = !offen; history.pushState({}, '', offen ? '/lyrics' : '/playlist'); if (offen) lade(); };
+    window.spiele = (t, name) => { lied.setAttribute('href', '/album/x?highlight=spotify:track:' + t); navigator.mediaSession.metadata = new MediaMetadata({ title: name }); if (offen) lade(); };
+    navigator.mediaSession.metadata = new MediaMetadata({ title: 'Lied' });
+    </script>`;
+  const cors = { 'access-control-allow-origin': '*' };
+  await p.route('https://open.spotify.com/**', (r) => (r.request().url().includes('oembed')
+    ? r.fulfill({ json: { title: 'Aus der Vorschau', thumbnail_url: 'https://i.scdn.co/image/v' } }) : r.fulfill({ contentType: 'text/html', body: page })));
+  await p.route('https://spclient.wg.spotify.com/**', (r) => {
+    const u = r.request().url();
+    if (u.includes('/connect-state/')) return r.fulfill({ headers: cors, json: { player_state: { track: { uri: `spotify:track:${id('a')}` }, next_tracks: [{ uri: `spotify:track:${id('b')}` }, { uri: 'spotify:delimiter' }, { uri: `spotify:track:${id('c')}`, metadata: { title: 'Drei', artist_name: 'C', image_url: 'spotify:image:cc' } }, { uri: `spotify:track:${id('d')}` }] } } });
+    if (u.includes('/track-playback/')) return r.fulfill({ headers: cors, json: { state_machine: { states: [{ track: 0, transitions: { advance: { state_index: 1 } } }, { track: 1, transitions: {} }], tracks: [{ metadata: { uri: `spotify:track:${id('a')}`, name: 'Lied' } }, { metadata: { uri: `spotify:track:${id('b')}`, name: 'Zwei', authors: [{ name: 'B' }], images: [{ width: 64, url: 'https://i.scdn.co/image/klein' }, { width: 640, url: 'https://i.scdn.co/image/gross' }] } }] }, updated_state_ref: { state_index: 0 } } });
+    if (u.includes(id('b'))) return r.fulfill({ status: 404, headers: cors, body: '' });
+    return r.fulfill({ headers: cors, json: { lyrics: { syncType: 'LINE_SYNCED', providerDisplayName: 'Dienst', lines: [{ startTimeMs: '1200', words: 'Eins' }, { startTimeMs: '3400', words: 'Zwei' }] } } });
+  });
+  await p.goto('https://open.spotify.com/playlist');
+  const got = (t) => p.evaluate((x) => window.__post.filter((m) => m.t === x), t);
+  await p.waitForTimeout(700);
+  assert.equal((await got('lyrics')).length, 0);
+  assert.equal(await p.evaluate(() => window.klicks), 0, 'ohne großes Cover rührt sich nichts');
+  await p.evaluate(() => fetch('https://spclient.wg.spotify.com/connect-state/v1/devices/x').then((r) => r.json()).then(() => fetch('https://spclient.wg.spotify.com/track-playback/v1/devices/x/state')).then((r) => r.json()));
+  await p.waitForTimeout(1300);
+  const q = (await got('queue')).at(-1);
+  assert.deepEqual(q.items.map((x) => x.title), ['Zwei', 'Drei', 'Aus der Vorschau']);
+  assert.deepEqual(q.items[0], { title: 'Zwei', artist: 'B', art: 'https://i.scdn.co/image/gross' });
+  assert.equal(q.items[1].art, 'https://i.scdn.co/image/cc');
+
+  await p.evaluate(() => window.__flimmerSpotify.lyrics(true));
+  await p.waitForTimeout(1500);
+  assert.deepEqual((await got('lyrics')).at(-1), { t: 'lyrics', title: 'Lied', synced: true, by: 'Dienst', lines: [[1200, 'Eins'], [3400, 'Zwei']] });
+  await p.evaluate((x) => window.spiele(x, 'Zwei'), id('b'));      // kein Text zu diesem Lied
+  await p.waitForTimeout(900);
+  assert.deepEqual((await got('lyrics')).at(-1), { t: 'lyrics', title: 'Zwei', synced: false, by: '', lines: [] });
+  assert.equal((await got('queue')).at(-1).items[0].title, 'Drei');
+  await p.evaluate(() => window.__flimmerSpotify.lyrics(false));
+  await p.waitForTimeout(200);
+  assert.deepEqual(await p.evaluate(() => [window.klicks, location.pathname, window.gelesen]), [2, '/playlist', [2, 404]], 'zurück auf der vorigen Seite, Spotify hat alles selbst bekommen');
+  assert.deepEqual(errors, []);
+  await p.close();
+});
+
+test('Mac: Mini-Player ohne Vollbild, Befehle statt F-Tasten', async () => {
+  const p = await browser.newPage({ viewport: { width: 1200, height: 700 } });
+  await p.addInitScript(() => { window.__post = []; window.webkit = { messageHandlers: { flimmer: { postMessage: (m) => window.__post.push(m) } } }; });
+  await p.addInitScript((await file('app/inject/media.js')).replace('/*PLAYER*/', ''));
+  await p.goto(pages.url + 'seite.html');
+  await p.evaluate(async () => {
+    document.body.innerHTML = '<div style="transform:translateX(20px);overflow:hidden;contain:paint;width:900px"><p id="t">Text</p><div id="h" style="opacity:.9;position:relative;z-index:1"></div></div>';
+    const c = document.createElement('canvas'); c.width = 640; c.height = 360; const g = c.getContext('2d'); setInterval(() => { g.fillStyle = `hsl(${Date.now() % 360} 50% 50%)`; g.fillRect(0, 0, 640, 360); }, 40);
+    const v = document.createElement('video'); v.style.cssText = 'width:800px;height:450px'; v.srcObject = c.captureStream(25); document.querySelector('#h').append(v); await v.play();
+  });
+  const look = () => p.evaluate(() => { const r = document.querySelector('video').getBoundingClientRect(); return [r.left, r.top, r.width, r.height, getComputedStyle(document.querySelector('#t')).visibility, document.querySelector('video').paused, !!document.fullscreenElement]; });
+  assert.equal(await p.evaluate(() => window.__flimmer.mini(true)), true);
+  assert.deepEqual(await look(), [0, 0, 1200, 700, 'hidden', false, false]);
+  await p.mouse.click(600, 350);
+  assert.equal((await p.evaluate(() => window.__post.at(-1).t)), 'miniOpen');
+  await p.evaluate(() => { const a = document.querySelector('video'), b = document.createElement('video'); b.srcObject = a.srcObject; a.replaceWith(b); b.play(); });
+  await p.waitForTimeout(700);
+  assert.ok(await p.evaluate(() => window.__post.some((m) => m.t === 'miniLost')));
+  assert.equal(await p.evaluate(() => window.__flimmer.mini(true)), true);
+  assert.equal((await look())[2], 1200);
+  await p.evaluate(() => window.__flimmer.mini(false));
+  const end = await look();
+  assert.equal(end[4], 'visible');
+  assert.ok(end[2] < 1200);
+  assert.equal(await p.evaluate(() => document.querySelectorAll('[data-flimmer-weg],[data-flimmer-film]').length), 0);
+  await p.close();
+
+  const ui2 = await browser.newPage();
+  await ui2.addInitScript(() => { window.__post = []; window.webkit = { messageHandlers: { flimmer: { postMessage: (m) => window.__post.push(m) } } }; });
+  await ui2.goto(ui.url + 'index.html');
+  await ui2.evaluate(() => window.__recv({ t: 'init', env: { version: '1.0.0', screens: 1 }, state: null }));
+  assert.match(await ui2.textContent('#hints'), /⌘ O/);
+  assert.ok(await ui2.evaluate(() => window.__post.some((m) => m.t === 'ready')));
+  await ui2.close();
+});
+
 test('Suche: lostippen, Dienst wählen, mit Suchbegriff öffnen', async () => {
   const p = await shell();
   await p.keyboard.type('mad max & co');
@@ -337,7 +522,7 @@ test('Suche: Dienste ohne Suchadresse bekommen den Begriff ins Suchfeld getippt'
   assert.equal(app.go, 'https://www.disneyplus.com/browse/search');
   assert.equal(app.fill, 'star wars');
   const q = await browser.newPage();
-  await q.addInitScript({ content: await file('src/inject/media.js') });
+  await q.addInitScript({ content: await file('app/inject/media.js') });
   await q.goto(pages.url + 'seite.html');
   await q.evaluate(() => { const f = document.createElement('input'); f.type = 'search'; f.id = 's2'; f.style.width = '300px'; f.addEventListener('input', () => { window.getippt = f.value; }); setTimeout(() => document.querySelector('main').prepend(f), 500); });
   assert.equal(await q.evaluate(() => { document.querySelector('#suche').remove(); return window.__flimmer.fill('star "wars"'); }), true);
@@ -355,7 +540,7 @@ test('Suche findet auch Apps selbst', async () => {
 });
 
 test('Suchadressen gehören zum jeweiligen Dienst', async () => {
-  const { CATALOG } = await import('../src/ui/catalog.js');
+  const { CATALOG } = await import('../app/ui/catalog.js');
   const tail = (u) => new URL(u).hostname.split('.').slice(-2).join('.');
   for (const a of CATALOG.filter((x) => x.search)) {
     assert.equal(tail(a.search.replace('{q}', 'x')), tail(a.webUrl || a.url), a.id);
@@ -380,18 +565,22 @@ test('Update: Knopf, Neuigkeiten, Fortschritt, Fehler', async () => {
   assert.match(await p.textContent('#note'), /nicht geklappt/);
 });
 
-test('Töne sind hörbar, kurz und übersteuern nicht', async () => {
+test('Töne sind dezent, kurz und beim Blättern immer gleich hoch', async () => {
   const p = await shell();
   const r = await p.evaluate(async () => {
     const s = await import('./sound.js');
     const out = {};
-    for (const n in s.SOUNDS) out[n] = await s.measure(n);
+    for (const n of ['move', 'edge', 'open', 'back', 'sheet', 'on', 'off', 'intro']) out[n] = await s.measure(n);
+    out.schnell = await s.measure('move', true);
     return out;
   });
-  for (const [n, { peak, seconds }] of Object.entries(r)) {
-    assert.ok(peak > 0.05 && peak < 0.95, `${n}: Spitze ${peak}`);
-    assert.ok(seconds < (n === 'start' ? 2.6 : 1.6), `${n}: ${seconds}s`);
+  for (const [n, { peak, seconds, turns }] of Object.entries(r)) {
+    assert.ok(peak > (n === 'schnell' ? 0.008 : 0.02) && peak < (n === 'intro' ? 0.7 : 0.2), `${n}: Spitze ${peak}`);
+    assert.ok(seconds < (n === 'intro' ? 4.6 : 0.9), `${n}: ${seconds}s`);
+    assert.ok(turns <= 14, `${n}: zu hoch, ${turns} Schwingungen in 37 ms`);
   }
+  assert.ok(Math.abs(r.move.turns - r.schnell.turns) <= 3);
+  assert.ok(r.schnell.peak < r.move.peak * 0.7);
 });
 
 test('Controller steuert die Oberfläche', async () => {
@@ -416,8 +605,8 @@ async function site() {
   p.errors = [];
   p.on('pageerror', (e) => p.errors.push(e.message));
   await p.addInitScript(() => { window.posts = []; window.chrome = window.chrome || {}; window.chrome.webview = { postMessage: (m) => window.posts.push(m) }; });
-  await p.addInitScript({ content: await file('src/inject/media.js') });
-  await p.addInitScript({ content: (await file('src/inject/nav.js')).replace('/*PLAYER*/', '/watch/') });
+  await p.addInitScript({ content: await file('app/inject/media.js') });
+  await p.addInitScript({ content: (await file('app/inject/nav.js')).replace('/*PLAYER*/', '/watch/') });
   await p.goto(pages.url + 'seite.html');
   p.press = async (...ks) => { for (const k of ks) { await p.keyboard.press(k); await p.waitForTimeout(60); } };
   p.at = () => p.evaluate(() => document.activeElement.id);
@@ -499,7 +688,7 @@ test('Webseite: Hüllen und Texte mit tabindex werden übersprungen', async () =
 test('Webseite: Leiste am oberen Rand für die Maus', async () => {
   const p = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await p.addInitScript(() => { window.posts = []; window.chrome = window.chrome || {}; window.chrome.webview = { postMessage: (m) => window.posts.push(m) }; });
-  await p.addInitScript({ content: await file('src/inject/leave.js') });
+  await p.addInitScript({ content: await file('app/inject/leave.js') });
   await p.goto(pages.url + 'seite.html');
   await p.mouse.move(640, 300);
   await p.mouse.move(640, 2);
@@ -518,8 +707,8 @@ test('Webseite: Leiste am oberen Rand für die Maus', async () => {
 
 test('Lautstärke gehört der App: Flimmer verstellt sie nie, auch nicht beim nächsten Lied', async () => {
   const p = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-  await p.addInitScript({ content: await file('src/inject/media.js') });
-  await p.addInitScript({ content: await file('src/inject/leave.js') });
+  await p.addInitScript({ content: await file('app/inject/media.js') });
+  await p.addInitScript({ content: await file('app/inject/leave.js') });
   await p.goto(pages.url + 'seite.html');
   // Wie bei Spotify: Der Player hängt nicht im Dokument und die App setzt ihre Lautstärke selbst
   await p.evaluate(() => { window.lied = new Audio(); window.lied.volume = 0.3; window.lied.play().catch(() => {}); });
@@ -537,7 +726,7 @@ test('Lautstärke gehört der App: Flimmer verstellt sie nie, auch nicht beim n�
 test('Webseite: Leiste lässt sich auch im Vollbild anklicken', async () => {
   const p = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await p.addInitScript(() => { window.posts = []; window.chrome = window.chrome || {}; window.chrome.webview = { postMessage: (m) => window.posts.push(m) }; });
-  await p.addInitScript({ content: await file('src/inject/leave.js') });
+  await p.addInitScript({ content: await file('app/inject/leave.js') });
   await p.goto(pages.url + 'seite.html');
   await p.evaluate(() => document.querySelector('header').addEventListener('click', () => {}));
   const cdp = await p.context().newCDPSession(p);
@@ -583,7 +772,7 @@ test('Medien: meldet Titel und reicht Befehle weiter', async () => {
 async function filmseite(player = '') {
   const p = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await p.addInitScript(() => { window.posts = []; window.chrome = window.chrome || {}; window.chrome.webview = { postMessage: (m) => window.posts.push(m) }; });
-  await p.addInitScript({ content: (await file('src/inject/media.js')).replace('/*PLAYER*/', player) });
+  await p.addInitScript({ content: (await file('app/inject/media.js')).replace('/*PLAYER*/', player) });
   await p.goto(pages.url + 'seite.html');
   await p.evaluate(async () => {
     const c = document.createElement('canvas'); c.width = 640; c.height = 360;

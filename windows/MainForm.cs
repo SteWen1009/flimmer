@@ -25,6 +25,7 @@ namespace Flimmer
         private Rectangle windowBounds;
         private Timer updateTimer;
         private int barHeight;
+        private bool started;
 
         internal MainForm(string testDir)
         {
@@ -109,6 +110,7 @@ namespace Flimmer
                     PlaceMini();
                     break;
                 case "media": if (apps.TryGetValue(m.Str("id"), out var a)) a.Media(m.Str("cmd")); break;
+                case "lyrics": if (apps.TryGetValue(m.Str("id"), out var l)) l.Lyrics(m.Bool("on")); break;
                 case "closeApp": CloseApp(m.Str("id")); break;
                 case "quit": Close(); break;
                 case "nextScreen": NextScreen(); break;
@@ -132,9 +134,10 @@ namespace Flimmer
                 env = new
                 {
                     version = Updater.Version, screens = Screen.AllScreens.Length, autostart = Settings.Autostart,
-                    installed = Installer.IsInstalled, updated = Installer.JustUpdated,
+                    installed = Installer.IsInstalled, updated = Installer.JustUpdated && !started, intro = testDir == null && !started,
                 },
             });
+            started = true;
             Broadcast();
             try
             {
@@ -203,6 +206,7 @@ namespace Flimmer
                     v.OnKey = (k, ctrl, alt) => AppKey(v, k, ctrl, alt);
                     v.Changed = Broadcast;
                     v.Command = m => AppCommand(v, m);
+                    v.Relay = m => shell.Send(m);
                     v.Failed = text => { var home = current == v || opening == v.Info.Id; CloseApp(v.Info.Id, false); if (home) Home(v.Info.Id, text); };
                     v.MusicStarted = () => { if (mini != null && Settings.PauseMusic) StopMini(); };
                     v.AudioStarted = () => { if ((current == v || mini == v) && !v.Info.Music && Settings.PauseMusic) PauseMusic(); };
@@ -279,6 +283,7 @@ namespace Flimmer
             opening = null;
             if (current != null && current != view) current.Leave();
             current = view;
+            Touch(view.Info.Id);
             if (mini == view)
             {
                 mini = null;
@@ -287,7 +292,11 @@ namespace Flimmer
                 Run(Grow(view));
                 Broadcast();
             }
-            else if (!view.Info.Music) StopMini();
+            else
+            {
+                if (!view.Info.Music) StopMini();
+                VideoFullscreen(view.Core.ContainsFullScreenElement);
+            }
             view.Enter();
             HideBar();
             PlaceMini();
@@ -368,19 +377,23 @@ namespace Flimmer
             if (mini.Panel.Bounds != r || mini.Panel.Region == null)
             {
                 mini.Panel.Bounds = r;
-                using (var path = new System.Drawing.Drawing2D.GraphicsPath())
-                {
-                    var d = (int)(20 * k);
-                    path.AddArc(0, 0, d, d, 180, 90);
-                    path.AddArc(r.Width - d, 0, d, d, 270, 90);
-                    path.AddArc(r.Width - d, r.Height - d, d, d, 0, 90);
-                    path.AddArc(0, r.Height - d, d, d, 90, 90);
-                    path.CloseFigure();
-                    mini.Panel.Region = new Region(path);
-                }
+                mini.Panel.Region = Rounded(r.Size, (int)(20 * k));
             }
             mini.Panel.BringToFront();
-            if (barOpen) bar.Panel.BringToFront();
+            if (barOpen || switchShown) bar.Panel.BringToFront();
+        }
+
+        private static Region Rounded(Size s, int d)
+        {
+            using (var path = new System.Drawing.Drawing2D.GraphicsPath())
+            {
+                path.AddArc(0, 0, d, d, 180, 90);
+                path.AddArc(s.Width - d, 0, d, d, 270, 90);
+                path.AddArc(s.Width - d, s.Height - d, d, d, 0, 90);
+                path.AddArc(0, s.Height - d, d, d, 90, 90);
+                path.CloseFigure();
+                return new Region(path);
+            }
         }
 
         internal void Home(string id = null, string error = null, bool keepVideo = true)
@@ -398,6 +411,7 @@ namespace Flimmer
             shell.Visible = true;
             shell.Panel.BringToFront();
             current = null;
+            Touch("");
             if (from != null && from != mini) from.Leave();
             VideoFullscreen(false);
             shell.Send(new { t = "home", id, message = error });
@@ -414,6 +428,7 @@ namespace Flimmer
             if (wasCurrent && goHome) Home(id, null, false);
             if (current == v) current = null;
             apps.Remove(id);
+            recent.Remove(id);
             v.Dispose();
             Broadcast();
         }
@@ -435,7 +450,7 @@ namespace Flimmer
 
         private void AppCommand(AppView v, Dictionary<string, object> m)
         {
-            if (m.Str("t") == "sound") { if (current == v) shell.Send(new { t = "sound", name = m.Str("name"), arg = m.Num("arg", 0.5) }); return; }
+            if (m.Str("t") == "sound") { if (current == v) shell.Send(new { t = "sound", name = m.Str("name") }); return; }
             if (mini == v)
             {
                 switch (m.Str("t"))
@@ -492,7 +507,7 @@ namespace Flimmer
         internal void ToggleBar()
         {
             if (barOpen) { HideBar(); current?.Focus(); return; }
-            if (current == null || !barReady) return;
+            if (current == null || !barReady || choices != null) return;
             SendBar(true);
             barOpen = true;
             Arrange();
@@ -517,7 +532,8 @@ namespace Flimmer
             switch (m.Str("t"))
             {
                 case "barReady": barReady = true; break;
-                case "barHeight": barHeight = (int)m.Num("px", 0); Arrange(); break;
+                case "barHeight": if (choices == null) { barHeight = (int)m.Num("px", 0); Arrange(); } break;
+                case "switchTo": if (choices != null) { choice = Math.Max(0, Array.IndexOf(choices, m.Str("id"))); CommitSwitch(); } break;
                 case "goHome": Home(); break;
                 case "closeBar": HideBar(); current?.Focus(); break;
                 case "reload": HideBar(); current?.Core.Reload(); current?.Focus(); break;
@@ -526,23 +542,100 @@ namespace Flimmer
             }
         }
 
+        // Schnell wechseln (Strg + Tab) -----------------------------------------------------------
+
+        private readonly List<string> recent = new List<string> { "" };    // zuletzt gesehen zuerst, "" ist der Startbildschirm
+        private readonly Timer switchTimer = new Timer { Interval = 30 };
+        private string[] choices;
+        private int choice;
+        private bool switchShown;
+        private DateTime switchAt;
+
+        internal bool SwitchShown => switchShown;
+
+        private void Touch(string id) { recent.Remove(id); recent.Insert(0, id); }
+
+        /// <summary>Erster Druck öffnet die Auswahl, jeder weitere geht eins weiter. Loslassen von Strg wechselt.</summary>
+        private void Step(bool back)
+        {
+            if (choices == null)
+            {
+                if (opening != null || leaving) return;
+                var list = recent.Where(id => id == "" || apps.ContainsKey(id)).Take(7).ToArray();
+                if (list.Length < 2) { shell.Send(new { t = "sound", name = "edge" }); return; }
+                HideBar();
+                choices = list;
+                choice = 0;
+                switchAt = DateTime.UtcNow;
+                switchTimer.Tick -= SwitchTick;
+                switchTimer.Tick += SwitchTick;
+                switchTimer.Start();
+            }
+            choice = (choice + (back ? choices.Length - 1 : 1)) % choices.Length;
+            bar.Send(new { t = "switchIndex", index = choice });
+            shell.Send(new { t = "sound", name = "move" });
+        }
+
+        private void SwitchTick(object sender, EventArgs e)
+        {
+            if (choices == null) { switchTimer.Stop(); return; }
+            if (!Native.CtrlDown) { CommitSwitch(); return; }
+            // Ein kurzer Tipp wechselt sofort, die Auswahl erscheint erst beim Halten
+            if (switchShown || !barReady || (DateTime.UtcNow - switchAt).TotalMilliseconds < 130) return;
+            switchShown = true;
+            bar.Send(new
+            {
+                t = "switch", index = choice, state = Settings.State,
+                apps = choices.Select(id => apps.TryGetValue(id, out var v)
+                    ? new { id, playing = v.Playing, title = v.Title, artist = v.Artist, icon = Icons.Stamp(id), own = Icons.IsOwn(id) }
+                    : new { id = "", playing = false, title = "", artist = "", icon = 0L, own = false }).ToArray(),
+            });
+            Arrange();
+            bar.Panel.Visible = true;
+            bar.Visible = true;
+            bar.Panel.BringToFront();
+        }
+
+        private void EndSwitch()
+        {
+            if (choices == null) return;
+            choices = null;
+            switchTimer.Stop();
+            if (!switchShown) return;
+            switchShown = false;
+            bar.Panel.Visible = false;
+            bar.Send(new { t = "switchEnd" });
+            Arrange();
+        }
+
+        private void CommitSwitch()
+        {
+            var id = choices[choice];
+            EndSwitch();
+            if (id == "") { if (current != null) Home(); }
+            else if (apps.TryGetValue(id, out var v) && v != current) Show(v);
+        }
+
+        protected override void OnDeactivate(EventArgs e) { base.OnDeactivate(e); EndSwitch(); }
+
         // Tasten ------------------------------------------------------------------------------
 
-        private bool Common(uint key, bool alt)
+        private bool Common(uint key, bool ctrl, bool alt)
         {
+            if (key == Keys.Tab && ctrl && !alt) { var back = (ModifierKeys & System.Windows.Forms.Keys.Shift) != 0; Later(() => Step(back)); return true; }
             if (key == Keys.F11) { Later(() => SetFullscreen(!fullscreen)); return true; }
             if (key == Keys.F4 && alt) { Later(Close); return true; }
             return false;
         }
 
-        private bool ShellKey(uint key, bool ctrl, bool alt) => Common(key, alt);
+        private bool ShellKey(uint key, bool ctrl, bool alt) => Common(key, ctrl, alt);
 
         private bool BarKey(uint key, bool ctrl, bool alt)
         {
             if (key == Keys.F1) { Later(ToggleBar); return true; }
             if (key == Keys.Home || key == Keys.F2) { Later(() => Home()); return true; }
             if (key == Keys.F4 && !alt) { Later(CloseCurrent); return true; }
-            return Common(key, alt);
+            return Common(key, ctrl, alt);
         }
 
         private bool AppKey(AppView v, uint key, bool ctrl, bool alt)
@@ -552,7 +645,7 @@ namespace Flimmer
             if (key == Keys.F4 && !alt) { Later(CloseCurrent); return true; }
             if (key == Keys.F5) { Later(() => v.Core.Reload()); return true; }
             if (key == Keys.BrowserBack) { Later(() => Back(v)); return true; }
-            return Common(key, alt);
+            return Common(key, ctrl, alt);
         }
 
         private void Later(Action a) { if (IsHandleCreated && !IsDisposed) BeginInvoke(a); }
@@ -603,6 +696,16 @@ namespace Flimmer
             var size = ClientSize;
             if (size.Width < 1 || size.Height < 1) return;
             foreach (var p in new WebPane[] { shell }.Concat(apps.Values)) if (p != mini) p.Panel.Bounds = new Rectangle(Point.Empty, size);
+            if (switchShown)
+            {
+                var k = bar.Controller?.RasterizationScale ?? 1;
+                var card = new Size((int)Math.Min(size.Width * 0.94, (56 + choices.Length * 184) * k), (int)Math.Min(size.Height * 0.8, 206 * k));
+                bar.Panel.Bounds = new Rectangle((size.Width - card.Width) / 2, (size.Height - card.Height) / 2, card.Width, card.Height);
+                bar.Panel.Region = Rounded(card, (int)(44 * k));
+                if (mini != null && current != null) PlaceMini();
+                return;
+            }
+            bar.Panel.Region = null;
             // Das Schnellmenü meldet, wie hoch es bei dieser Fensterbreite sein muss.
             var scale = bar.Controller?.RasterizationScale ?? 1;
             var h = Math.Min(size.Height * 2 / 3, Math.Max(barHeight == 0 ? size.Width / 10 : 0, (int)Math.Ceiling(barHeight * scale)));

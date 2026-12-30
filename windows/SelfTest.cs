@@ -138,6 +138,25 @@ namespace Flimmer
             form.CloseApp("archive");
             await Task.Delay(400);
             Check("Schließen beendet den Mini-Player", form.Mini == null);
+
+            // Strg + Tab: halten zeigt die Auswahl, loslassen wechselt, kurz antippen geht zurück
+            form.Open(new AppInfo { Id = "archive", Url = "https://example.com/", Nav = "web", Player = "" });
+            await Until(() => form.Current != null && form.Current.Info.Id == "archive", 15000);
+            await Task.Delay(800);
+            Native.Hold(0x11, true); Native.Hold(9, true); Native.Hold(9, false);
+            await Task.Delay(700);
+            Check("Strg + Tab zeigt die offenen Apps", form.SwitchShown && form.Current.Info.Id == "archive");
+            Screenshot("25-wechseln-schirm");
+            Native.Hold(9, true); Native.Hold(9, false);
+            await Task.Delay(300);
+            Screenshot("26-wechseln-schirm");
+            Native.Hold(0x11, false);
+            await Task.Delay(900);
+            Check("Loslassen wechselt zur gewählten App", !form.SwitchShown && form.Current?.Info.Id == "spotify", form.Current?.Info.Id ?? "Startseite");
+            Native.Hold(0x11, true); Native.Hold(9, true); Native.Hold(9, false); Native.Hold(0x11, false);
+            await Task.Delay(900);
+            Check("Kurz antippen wechselt zur vorigen App", !form.SwitchShown && form.Current?.Info.Id == "archive", form.Current?.Info.Id ?? "Startseite");
+            form.CloseApp("archive");
             form.CloseApp("spotify");
 
             // Echter Stream
