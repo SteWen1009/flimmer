@@ -16,7 +16,7 @@ Dark, simple and controlled like Apple TV or PlayStation.
 <a href="https://github.com/SteWen1009/flimmer/releases/latest/download/Flimmer.exe"><img src="docs/windows-en.svg" alt="Download for Windows" height="64"></a>&nbsp;&nbsp;
 <a href="https://github.com/SteWen1009/flimmer/releases/latest/download/Flimmer.dmg"><img src="docs/mac-en.svg" alt="Download for Mac" height="64"></a>
 
-[All versions and news](https://github.com/SteWen1009/flimmer/releases)
+[All versions](https://github.com/SteWen1009/flimmer/releases) and [what has changed](CHANGELOG.md)
 
 <img src="docs/start.jpg" width="820" alt="Home screen with the apps in a row, YouTube is selected and lit">
 

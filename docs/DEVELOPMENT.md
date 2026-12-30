@@ -14,7 +14,7 @@ Both programs are only the frame: window, browser panes, keys, updates. Everythi
 ## Publish a new version
 
 1. Raise the number in `version.txt`
-2. Write the news in `NEWS.md`: English on top, German inside the hidden `<!-- de … -->` comment. The app shows the German part
+2. Write the news in `NEWS.md`: English on top, German inside the hidden `<!-- de … -->` comment. The app shows the German part. Add the English part to `CHANGELOG.md`, too
 3. Push to `main`
 
 GitHub tests the interface, builds both programs and operates them on real machines. Only if everything works does the release appear, with `Flimmer.exe` and `Flimmer.dmg`. Installed copies find it at the next start or after 20 minutes at the latest.
