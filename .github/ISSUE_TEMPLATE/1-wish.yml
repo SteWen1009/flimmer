@@ -1,0 +1,15 @@
+name: Wish
+description: Something you would like to have in Flimmer
+title: "Wish: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: wish
+    attributes:
+      label: What should Flimmer be able to do?
+      description: Any language is fine.
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes:
+      label: When would you use it?

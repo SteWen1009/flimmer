@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="312" height="76" viewBox="0 0 312 76" role="img" aria-label="Скачать (Windows)">
+  <defs><radialGradient id="g" cx=".3" cy=".15" r="1.1"><stop offset="0" stop-color="#ffc182"/><stop offset=".55" stop-color="#ff8a4a"/><stop offset="1" stop-color="#ee6a40"/></radialGradient></defs>
+  <rect width="312" height="76" rx="18" fill="url(#g)"/>
+  <path d="M34 26v16m-7-7 7 7 7-7M26 50h16" fill="none" stroke="#1c0703" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="62" y="36" font-family="'Segoe UI',system-ui,-apple-system,sans-serif" font-size="20" font-weight="700" fill="#1c0703">Скачать (Windows)</text>
+  <text x="62" y="56" font-family="'Segoe UI',system-ui,-apple-system,sans-serif" font-size="13" fill="#3d1408">Windows 10 и 11</text>
+</svg>

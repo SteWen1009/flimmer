@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="312" height="76" viewBox="0 0 312 76" role="img" aria-label="Угостите меня кофе">
+  <rect x="1" y="1" width="310" height="74" rx="18" fill="#161310" stroke="#ff8a4a" stroke-opacity=".55"/>
+  <path d="M25 31h20v12a8 8 0 0 1-8 8h-4a8 8 0 0 1-8-8zM45 34h3a5 5 0 0 1 0 10h-3M31 20v5M39 20v5" fill="none" stroke="#ff8a4a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="62" y="36" font-family="'Segoe UI',system-ui,-apple-system,sans-serif" font-size="20" font-weight="700" fill="#fff3ea">Угостите меня кофе</text>
+  <text x="62" y="56" font-family="'Segoe UI',system-ui,-apple-system,sans-serif" font-size="13" fill="#c9b3a6">на Ko-fi</text>
+</svg>

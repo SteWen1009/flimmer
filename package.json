@@ -1,0 +1,7 @@
+{
+  "name": "flimmer-tests",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test test/flimmer.test.mjs" },
+  "devDependencies": { "playwright-core": "^1.50.0" }
+}

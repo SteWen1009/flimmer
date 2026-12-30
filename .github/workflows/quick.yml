@@ -1,0 +1,48 @@
+name: Quick test
+
+# Only part of the test run, for debugging: push to the branch "quick".
+# [mac], [mini] or for example [paramount,rtl] in the commit message picks the part.
+on:
+  push:
+    branches: [quick]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    if: "!contains(github.event.head_commit.message, '[mac]')"
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: dotnet build windows/Flimmer.csproj -c Release -o out
+      - name: Test run
+        shell: pwsh
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          $env:FLIMMER_PART = if ($env:MESSAGE -match '\[([a-z0-9,]+)\]' -and $Matches[1] -ne 'both') { $Matches[1] } else { 'mini' }
+          $p = Start-Process -FilePath "out\Flimmer.exe" -ArgumentList "--selftest","$PWD\results" -PassThru
+          if (-not $p.WaitForExit(420000)) { $p.Kill(); throw "hangs" }
+      - name: Store pictures
+        if: always()
+        shell: bash
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash .github/publish-results.sh results results-quick "Quick test $GITHUB_SHA"
+
+  mac:
+    if: contains(github.event.head_commit.message, '[mac]') || contains(github.event.head_commit.message, '[both]')
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build and test run
+        run: |
+          mkdir -p results
+          mac/build.sh 2>&1 | tee results/build.txt
+          perl -e 'alarm 420; exec @ARGV' out/Flimmer.app/Contents/MacOS/Flimmer --selftest "$PWD/results" 2>&1 | tee results/output.txt
+      - name: Store pictures
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash .github/publish-results.sh results results-quick-mac "Quick test $GITHUB_SHA"

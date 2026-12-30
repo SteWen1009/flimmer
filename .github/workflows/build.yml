@@ -1,0 +1,105 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['.github/workflows/update.yml', '.github/workflows/retry.yml', '.github/workflows/release.yml', '.github/ISSUE_TEMPLATE/**', '**.md', 'docs/**', 'LICENSE']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  interface:
+    name: Test interface
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+        env: { CHROME: /usr/bin/google-chrome }
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build app
+        run: dotnet build windows/Flimmer.csproj -c Release -o out
+
+      # Starts the finished EXE on real Windows, opens the services and takes pictures.
+      - name: Test run
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "out\Flimmer.exe" -ArgumentList "--selftest","$PWD\results" -PassThru
+          if (-not $p.WaitForExit(1500000)) { $p.Kill(); throw "Test run hangs" }
+          if (Test-Path results\results.json) { Get-Content results\results.json -Encoding utf8 }
+          if ($p.ExitCode -ne 0) { throw "Test run failed: $($p.ExitCode)" }
+
+      - name: Test installing and removing
+        shell: pwsh
+        run: |
+          $exe = "$env:LOCALAPPDATA\Programs\Flimmer\Flimmer.exe"
+          Start-Process out\Flimmer.exe -ArgumentList "--installieren" -Wait
+          if (-not (Test-Path $exe)) { throw "Not installed" }
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Flimmer.lnk")) { throw "No start menu entry" }
+          Start-Process $exe -ArgumentList "--deinstallieren","--still" -Wait
+          Start-Sleep 8
+          if (Test-Path $exe) { throw "Not removed" }
+
+      - uses: actions/upload-artifact@v5
+        with: { name: windows, path: out/Flimmer.exe }
+
+      # Put pictures and log into the branch "results-windows" (replaced every time)
+      - name: Store pictures
+        if: always() && github.event_name != 'pull_request'
+        continue-on-error: true
+        shell: bash
+        run: bash .github/publish-results.sh results results-windows "Windows test run $GITHUB_SHA"
+
+  # Only builds. For a test run on a real Mac push to the branch "quick" with [mac] in the message.
+  mac:
+    name: Mac
+    # Every second attempt asks for the other kind of Mac, one of them is usually free sooner
+    runs-on: ${{ contains('2 4 6 8', github.run_attempt) && 'macos-15' || 'macos-26' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build app
+        run: mac/build.sh
+
+      - uses: actions/upload-artifact@v5
+        with: { name: mac, path: out/Flimmer.dmg }
+
+  # A new number in version.txt means a new release, always for both systems at once.
+  # If either one fails, nothing is published. The app finds new versions by itself.
+  release:
+    name: Release for Windows and Mac
+    needs: [interface, windows, mac]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { path: ready, merge-multiple: true }
+      - run: |
+          v=$(tr -d '[:space:]' < version.txt)
+          if gh release view "v$v" > /dev/null 2>&1; then echo "Version $v already exists."; exit 0; fi
+          ls -l ready
+          publish() { gh release create "v$v" ready/Flimmer.exe ready/Flimmer.dmg --target "$1" --title "Flimmer $v" --notes-file NEWS.md; }
+          # GitHub refuses an older commit once the workflows on main have changed
+          publish "$GITHUB_SHA" || publish main
