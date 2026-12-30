@@ -18,8 +18,10 @@ jobs:
       - name: Probelauf
         shell: pwsh
         env:
-          FLIMMER_TEIL: mini
+          NACHRICHT: ${{ github.event.head_commit.message }}
         run: |
+          # [mini] oder [paramount,rtl] in der Commit-Nachricht wählt den Teil
+          $env:FLIMMER_TEIL = if ($env:NACHRICHT -match '\[([a-z0-9,]+)\]') { $Matches[1] } else { 'mini' }
           $p = Start-Process -FilePath "out\Flimmer.exe" -ArgumentList "--selftest","$PWD\probe" -PassThru
           if (-not $p.WaitForExit(420000)) { $p.Kill(); throw "hängt" }
       - name: Bilder ablegen

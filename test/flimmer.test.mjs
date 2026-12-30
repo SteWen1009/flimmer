@@ -265,6 +265,21 @@ test('Suche: lostippen, Dienst wählen, mit Suchbegriff öffnen', async () => {
   assert.deepEqual(p.errors, []);
 });
 
+test('Suche: Dienste ohne Suchadresse bekommen den Begriff ins Suchfeld getippt', async () => {
+  const p = await shell({ v: 1, pinned: ['disney'], last: 'disney' });
+  await p.keyboard.type('star wars');
+  await p.press('Enter');
+  const { app } = (await p.sent('open')).at(-1);
+  assert.equal(app.go, 'https://www.disneyplus.com/browse/search');
+  assert.equal(app.fill, 'star wars');
+  const q = await browser.newPage();
+  await q.addInitScript({ content: await file('src/inject/media.js') });
+  await q.goto(pages.url + 'seite.html');
+  await q.evaluate(() => { const f = document.createElement('input'); f.type = 'search'; f.id = 's2'; f.style.width = '300px'; f.addEventListener('input', () => { window.getippt = f.value; }); setTimeout(() => document.querySelector('main').prepend(f), 500); });
+  assert.equal(await q.evaluate(() => { document.querySelector('#suche').remove(); return window.__flimmer.fill('star "wars"'); }), true);
+  assert.equal(await q.evaluate(() => window.getippt), 'star "wars"');
+});
+
 test('Suche findet auch Apps selbst', async () => {
   const p = await shell();
   await p.keyboard.type('twi');
@@ -279,7 +294,6 @@ test('Suchadressen gehören zum jeweiligen Dienst', async () => {
   const { CATALOG } = await import('../src/ui/catalog.js');
   const tail = (u) => new URL(u).hostname.split('.').slice(-2).join('.');
   for (const a of CATALOG.filter((x) => x.search)) {
-    assert.ok(a.search.includes('{q}'), a.id);
     assert.equal(tail(a.search.replace('{q}', 'x')), tail(a.webUrl || a.url), a.id);
   }
 });

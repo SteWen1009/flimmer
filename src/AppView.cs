@@ -11,7 +11,7 @@ namespace Flimmer
 {
     internal sealed class AppInfo
     {
-        internal string Id, Url, Nav, Player, Native, Go = "";
+        internal string Id, Url, Nav, Player, Native, Go = "", Fill = "";
         internal bool Music, Hint;
 
         internal static AppInfo From(Dictionary<string, object> d)
@@ -20,7 +20,7 @@ namespace Flimmer
             var ok = i.Id != "" && Uri.TryCreate(i.Url, UriKind.Absolute, out var u) && (u.Scheme == "https" || u.Scheme == "http");
             // Suchergebnisse: nur auf der Seite des Dienstes selbst
             var go = d.Str("go");
-            if (ok && go != "" && Uri.TryCreate(go, UriKind.Absolute, out var g) && g.Scheme == "https" && AppView.SameSite(g.Host, new Uri(i.Url).Host)) i.Go = go;
+            if (ok && go != "" && Uri.TryCreate(go, UriKind.Absolute, out var g) && g.Scheme == "https" && AppView.SameSite(g.Host, new Uri(i.Url).Host)) { i.Go = go; i.Fill = d.Str("fill"); }
             return ok ? i : null;
         }
     }
@@ -134,6 +134,7 @@ namespace Flimmer
             return r.Obj("result").Bool("value");
         }
 
+        internal Task<bool> FillAsync(string text) => AskAsync("window.__flimmer?window.__flimmer.fill(" + Json.Write(text) + "):false");
         internal Task<bool> CanMiniAsync() => AskAsync("!!(window.__flimmer&&window.__flimmer.canMini())");
         internal Task<bool> MiniAsync(bool on) => AskAsync("window.__flimmer?window.__flimmer.mini(" + (on ? "true" : "false") + "):false");
 

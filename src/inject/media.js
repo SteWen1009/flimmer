@@ -135,8 +135,8 @@
     const css = new CSSStyleSheet();
     css.replaceSync(`
       :host { all: initial; position: fixed; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: none; pointer-events: none; }
-      i { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; border-radius: 50%; background: #000b; color: #f0f3ee;
-        font: 400 20px/34px 'Segoe UI', sans-serif; text-align: center; opacity: 0; transition: opacity .15s linear; }
+      i { position: absolute; top: 8px; right: 8px; width: min(34px, 26vh); height: min(34px, 26vh); border-radius: 50%; background: #000b; color: #f0f3ee;
+        font: 400 min(20px, 15vh)/min(34px, 26vh) 'Segoe UI', sans-serif; text-align: center; opacity: 0; transition: opacity .15s linear; }
       i.da { opacity: 1; }
       i.an { background: #f0f3ee; color: #000; }`);
     root.adoptedStyleSheets = [css];
@@ -145,7 +145,7 @@
     root.append(cross);
     cover.popover = 'manual';
   }
-  const onCross = (e) => e.clientX > innerWidth - 50 && e.clientY < 50;
+  const onCross = (e) => { const z = 14 + Math.min(34, innerHeight * 0.26); return e.clientX > innerWidth - z && e.clientY < z; };
   for (const t of ['click', 'auxclick', 'dblclick', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'mousemove', 'pointermove', 'contextmenu', 'wheel']) {
     addEventListener(t, (e) => {
       if (!miniVideo) return;
@@ -197,7 +197,25 @@
     return false;
   };
 
-  Object.defineProperty(window, '__flimmer', { value: { cmd, leave, report, handlers, canMini, mini, route, inMini: () => !!miniVideo }, enumerable: false });
+  // Suchfeld der Seite ausfüllen, für Dienste ohne Suchbegriff in der Adresse
+  const fill = async (text) => {
+    for (let i = 0; i < 60; i++) {
+      const f = [...document.querySelectorAll('input')].find((n) => /^(search|text|)$/.test(n.getAttribute('type') || '') && n.getBoundingClientRect().width > 60 &&
+        (n.type === 'search' || /such|search/i.test([n.name, n.id, n.placeholder, n.className, n.getAttribute('aria-label'), n.getAttribute('data-testid'), n.getAttribute('role')].join(' '))));
+      if (f) {
+        f.focus();
+        // Über den Browser schreiben, nicht über die Seite, sonst merken React und Co. nichts davon
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(f, text);
+        f.dispatchEvent(new InputEvent('input', { bubbles: true, data: text, inputType: 'insertText' }));
+        f.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
+      }
+      await new Promise((ok) => setTimeout(ok, 200));
+    }
+    return false;
+  };
+
+  Object.defineProperty(window, '__flimmer', { value: { cmd, leave, report, handlers, canMini, mini, route, fill, inMini: () => !!miniVideo }, enumerable: false });
 
   // Textfelder: dort gehören Pos1 und Rücktaste dem Schreiben.
   const editable = (n) => {

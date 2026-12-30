@@ -165,14 +165,14 @@ namespace Flimmer
         }
 
         /// <summary>Führt jede Suchadresse wirklich zu Treffern?</summary>
-        private static async Task Searches(Dictionary<string, object>[] apps)
+        private static async Task Searches(Dictionary<string, object>[] apps, params string[] only)
         {
-            foreach (var a in apps.Where(x => x.Str("search") != ""))
+            foreach (var a in apps.Where(x => x.Str("search") != "" && (only.Contains(x.Str("id")) || only.Contains("alle"))))
             {
                 var id = a.Str("id");
                 var word = new[] { "music", "audio" }.Contains(a.Str("cat")) ? "queen" : new[] { "tv" }.Contains(a.Str("cat")) ? "wien" : "star";
                 var url = a.Str("webUrl") != "" ? a.Str("webUrl") : a.Str("url");
-                form.Open(new AppInfo { Id = id, Url = url, Go = a.Str("search").Replace("{q}", word), Nav = "web", Player = a.Str("player"), Music = a.Bool("music") });
+                form.Open(new AppInfo { Id = id, Url = url, Go = a.Str("search").Replace("{q}", word), Fill = a.Str("search").Contains("{q}") ? "" : word, Nav = "web", Player = a.Str("player"), Music = a.Bool("music") });
                 await Until(() => form.Current != null && form.Current.Info.Id == id, 14000);
                 var v = form.Current;
                 if (v == null) { Check("Suche " + id, false, "nicht geöffnet", false); form.CloseApp(id); continue; }
@@ -192,7 +192,12 @@ namespace Flimmer
             var apps = ((object[])catalog["a"]).Cast<Dictionary<string, object>>().ToArray();
             Check("App-Katalog", apps.Length > 20, apps.Length);
 
-            if (Environment.GetEnvironmentVariable("FLIMMER_TEIL") == "mini") { await Task.Delay(3000); await MiniPlayer(apps); return; }
+            if (Environment.GetEnvironmentVariable("FLIMMER_TEIL") is string part && part != "")
+            {
+                await Task.Delay(3000);
+                if (part == "mini") await MiniPlayer(apps); else await Searches(apps, part.Split(','));
+                return;
+            }
             await Task.Delay(1500);
             await Until(() => Icons.Stamp("netflix") > 0 && Icons.Stamp("spotify") > 0 && Icons.Stamp("twitch") > 0, 25000);
             await Task.Delay(1500);
@@ -274,7 +279,7 @@ namespace Flimmer
             form.Home();
 
             await MiniPlayer(apps);
-            await Searches(apps);
+            await Searches(apps, "netflix", "youtube", "spotify", "joyn", "paramount");
 
             // Nur die wichtigsten, sonst dauert der Lauf ewig. Alle: Umgebungsvariable FLIMMER_ALLE setzen.
             var main = new[] { "netflix", "spotify", "youtube", "twitch", "disney", "prime", "orfon", "joyn", "pluto" };

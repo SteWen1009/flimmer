@@ -218,6 +218,7 @@ namespace Flimmer
                 if (rest > 0) await Task.Delay(rest);
                 if (opening != info.Id || view.Disposed) return;
                 Show(view);
+                if (info.Fill != "") Run(view.FillAsync(info.Fill));
                 if (info.Hint) view.ShowHint();
             }
             catch (Exception e)

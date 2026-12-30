@@ -297,7 +297,7 @@ const togglePlay = () => media('toggle');
 
 // Öffnen und Zurückkommen ----------------------------------------------------
 
-function launchInfo(app, go) {
+function launchInfo(app, go, fill) {
   const web = app.id === 'youtube' && (go || state.settings.youtubeView !== 'tv');
   return {
     id: app.id,
@@ -308,6 +308,7 @@ function launchInfo(app, go) {
     player: app.player || '',
     hint: state.opened <= 4,
     go: go || '',
+    fill: fill || '',
   };
 }
 
@@ -319,7 +320,7 @@ function clipFor(node) {
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let slowTimer = 0;
 
-function openApp(app, from, go) {
+function openApp(app, from, go, fill) {
   if (opening) return;
   opening = app.id;
   note = null;
@@ -342,7 +343,7 @@ function openApp(app, from, go) {
     $('p', s).textContent = 'Lädt noch. Mit Esc kommst du zurück.';
     s.classList.add('slow');
   }, 3500);
-  send({ t: 'open', app: launchInfo(app, go) });
+  send({ t: 'open', app: launchInfo(app, go, fill) });
 }
 
 function closeSplash(id) {
@@ -657,7 +658,7 @@ function results() {
   const apps = el('div', { class: 'grid' }, ...hits.map((a) => tile(a, (n) => openApp(a, n))));
   const services = el('div', { class: 'grid' }, ...where.map((a) => tile(a, (n) => {
     state.searchIn = a.id;
-    openApp(a, n, a.search.replace('{q}', encodeURIComponent(q)));
+    openApp(a, n, a.search.replace('{q}', encodeURIComponent(q)), a.search.includes('{q}') ? '' : q);
   })));
   box.replaceChildren(...(hits.length ? [el('h2', {}, 'Apps'), apps] : []), el('h2', {}, `„${q}“ suchen in`), services);
   const named = hits.length && q.length > 1 && plain(hits[0].name).startsWith(p);
