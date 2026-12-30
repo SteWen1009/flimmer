@@ -25,6 +25,8 @@ Windows zeigt beim ersten Start eventuell „Der Computer wurde durch Windows ge
 
 Maus: An den oberen Rand fahren, dort erscheinen „Startseite“ und „Schließen“.
 
+Läuft beim Verlassen ein Video, spielt es unten links klein weiter. Klick darauf macht es wieder groß, ein Klick auf das Cover der Musik zeigt sie im Vollbild.
+
 Controller: Steuerkreuz oder Stick, A öffnet, B geht zurück, Menü-Taste für das Schnellmenü, Ansicht-Taste zum Startbildschirm.
 
 ## Neue Version veröffentlichen
@@ -43,6 +45,8 @@ GitHub testet, baut und veröffentlicht das Release. Installierte Kopien finden 
 | `src/ui` | Startbildschirm und Schnellmenü. Apps stehen in `catalog.js`, Töne in `sound.js` |
 | `src/inject` | Skripte in den Apps: Pfeiltasten (`nav.js`), Medien und Controller (`media.js`), YouTube am Fernseher (`tv.js`) |
 | `test` | Tests der Oberfläche: `npm install`, dann `npm test` |
+
+Schneller Probelauf auf Windows: Zweig `schnell` pushen, `[mini]` oder zum Beispiel `[netflix,joyn]` (Suche) in der Commit-Nachricht. Ergebnis liegt im Zweig `probe-schnell`.
 
 Bauen: `dotnet build src/Flimmer.csproj -c Release -o out`
 

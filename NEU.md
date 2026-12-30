@@ -1,1 +1,6 @@
-- Flimmer hat keinen eigenen Lautstärkeregler mehr: Die Lautstärke in Spotify und den anderen Apps bleibt so, wie du sie dort einstellst
+- Mini-Player: Videos laufen unten links weiter, wenn du mit F2 zur Startseite gehst
+- Suche: am Startbildschirm einfach lostippen und den Dienst wählen
+- Großes Cover: Klick unten links auf die Musik
+- Leertaste pausiert und spielt weiter
+- Optionen liegen jetzt auf F3 statt M
+- Leiste am oberen Rand lässt sich auch im Vollbild anklicken

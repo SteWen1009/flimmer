@@ -127,11 +127,15 @@ namespace Flimmer
         private async Task<bool> AskAsync(string script)
         {
             if (Core == null || Disposed) return false;
-            var r = Json.Read(await Core.CallDevToolsProtocolMethodAsync("Runtime.evaluate", Json.Write(new Dictionary<string, object>
+            try
             {
-                ["expression"] = script, ["userGesture"] = true, ["awaitPromise"] = true, ["returnByValue"] = true,
-            })));
-            return r.Obj("result").Bool("value");
+                var r = Json.Read(await Core.CallDevToolsProtocolMethodAsync("Runtime.evaluate", Json.Write(new Dictionary<string, object>
+                {
+                    ["expression"] = script, ["userGesture"] = true, ["awaitPromise"] = true, ["returnByValue"] = true,
+                })));
+                return r.Obj("result").Bool("value");
+            }
+            catch (Exception) when (Disposed) { return false; }   // App wurde inzwischen geschlossen
         }
 
         internal Task<bool> FillAsync(string text) => AskAsync("window.__flimmer?window.__flimmer.fill(" + Json.Write(text) + "):false");
