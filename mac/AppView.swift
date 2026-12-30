@@ -64,7 +64,7 @@ struct AppInfo {
         func add(_ s: String) { c.addUserScript(WKUserScript(source: s, injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
         add("addEventListener('DOMContentLoaded',()=>webkit.messageHandlers.flimmer.postMessage({t:'dom'}))")
         add(Paths.text("inject/media.js").replacingOccurrences(of: "/*PLAYER*/", with: player))
-        add(Paths.text("inject/leave.js"))
+        add(Paths.text("inject/leave.js").replacingOccurrences(of: "/*WORDS*/['Home', 'Close', 'Quick menu']/*END*/", with: Lang.bar))
         if info.id == "spotify" { add(Paths.text("inject/spotify.js")) }
         if isTv { add(Paths.text("inject/tv.js")) }
         else if Settings.arrows { add(Paths.text("inject/nav.js").replacingOccurrences(of: "/*PLAYER*/", with: player)) }
@@ -119,6 +119,17 @@ struct AppInfo {
         guard ["play", "pause", "nexttrack", "previoustrack", "seekbackward", "seekforward"].contains(cmd) else { return }
         lastCommand = Date()
         run("window.__flimmer&&window.__flimmer.cmd('\(cmd)')")
+    }
+
+    func seek(_ to: Double) {
+        lastCommand = Date()
+        run("window.__flimmer&&window.__flimmer.seek(\(max(0, to)))")
+    }
+
+    /// New labels for the bar at the top edge after the language changed.
+    func applyLanguage() {
+        run("window.__flimmerLeave&&window.__flimmerLeave.words(\(Lang.bar))")
+        scripts()
     }
 
     /// Shows briefly which keys leave the app.
@@ -179,7 +190,7 @@ struct AppInfo {
     override func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { problem(error as NSError) }
     override func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         Log.write("\(info.id): page crashed")
-        failed("ist abgestürzt. Öffne es einfach nochmal.")
+        failed("error.crashed")
     }
 
     private func problem(_ e: NSError) {
@@ -189,10 +200,10 @@ struct AppInfo {
         if ready { return }
         switch e.code {
         case NSURLErrorCannotFindHost, NSURLErrorNotConnectedToInternet, NSURLErrorCannotConnectToHost, NSURLErrorNetworkConnectionLost, NSURLErrorDNSLookupFailed:
-            failed("ist gerade nicht erreichbar. Prüf deine Internetverbindung.")
-        case NSURLErrorTimedOut: failed("antwortet nicht. Probier es gleich nochmal.")
+            failed("error.unreachable")
+        case NSURLErrorTimedOut: failed("error.timeout")
         case NSURLErrorServerCertificateHasBadDate, NSURLErrorServerCertificateUntrusted, NSURLErrorServerCertificateHasUnknownRoot, NSURLErrorServerCertificateNotYetValid, NSURLErrorSecureConnectionFailed:
-            failed("hat kein gültiges Sicherheitszertifikat und wurde nicht geöffnet.")
+            failed("error.certificate")
         default: break
         }
     }
@@ -234,7 +245,7 @@ struct AppInfo {
         card.layer?.backgroundColor = NSColor(red: 27 / 255, green: 31 / 255, blue: 29 / 255, alpha: 1).cgColor
         card.layer?.cornerRadius = 12
         card.layer?.masksToBounds = true
-        let hint = NSTextField(labelWithString: "Esc schließt")
+        let hint = NSTextField(labelWithString: Lang.say("sys.escCloses"))
         for (l, color) in [(address, NSColor(white: 0.95, alpha: 1)), (hint, NSColor(white: 0.6, alpha: 1))] {
             l.font = .systemFont(ofSize: 13); l.textColor = color; l.lineBreakMode = .byTruncatingTail
             card.addSubview(l)

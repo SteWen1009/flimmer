@@ -10,16 +10,17 @@
 //                 (without {q} Flimmer types it into the search field of that page)
 //   player        addresses where the arrow keys belong to the video player
 
+// Names are in lang/ (cat.video and so on)
 export const CATEGORIES = [
-  { id: 'video', name: 'Filme und Serien' },
-  { id: 'free', name: 'Gratis mit Werbung' },
-  { id: 'anime', name: 'Anime und Asien' },
-  { id: 'tv', name: 'Fernsehen und Mediatheken' },
-  { id: 'sport', name: 'Sport' },
-  { id: 'live', name: 'Clips und Livestreams' },
-  { id: 'music', name: 'Musik' },
-  { id: 'audio', name: 'Radio, Podcasts und Hörbücher' },
-  { id: 'own', name: 'Eigene' },
+  { id: 'video' },
+  { id: 'free' },
+  { id: 'anime' },
+  { id: 'tv' },
+  { id: 'sport' },
+  { id: 'live' },
+  { id: 'music' },
+  { id: 'audio' },
+  { id: 'own' },
 ];
 
 const YT_TV_URL = 'https://www.youtube.com/tv';
@@ -101,10 +102,10 @@ export const CATALOG = [
 export const DEFAULT_PINS = ['netflix', 'spotify', 'youtube', 'twitch', 'disney', 'prime', 'orfon'];
 
 export const OWN_COLORS = [
-  { name: 'Türkis', light: '#2fb8a6', deep: '#07443d' },
-  { name: 'Blau', light: '#4a86f7', deep: '#0b2566' },
-  { name: 'Violett', light: '#9a6cf5', deep: '#2f1270' },
-  { name: 'Rosa', light: '#f2609a', deep: '#6b0f38' },
-  { name: 'Orange', light: '#f98a3c', deep: '#7a3200', ink: '#1c0a00' },
-  { name: 'Weiß', light: '#e6e9ea', deep: '#7b8488', ink: '#0b0d0e' },
+  { id: 'teal', light: '#2fb8a6', deep: '#07443d' },
+  { id: 'blue', light: '#4a86f7', deep: '#0b2566' },
+  { id: 'violet', light: '#9a6cf5', deep: '#2f1270' },
+  { id: 'pink', light: '#f2609a', deep: '#6b0f38' },
+  { id: 'orange', light: '#f98a3c', deep: '#7a3200', ink: '#1c0a00' },
+  { id: 'white', light: '#e6e9ea', deep: '#7b8488', ink: '#0b0d0e' },
 ];

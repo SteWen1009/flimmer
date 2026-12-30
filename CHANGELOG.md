@@ -2,6 +2,12 @@
 
 All versions with their downloads are on the [releases page](https://github.com/SteWen1009/flimmer/releases).
 
+## 1.3.0
+
+- Flimmer speaks English, German, French, Spanish and Russian
+- It follows the language of your system, and you can switch any time in the settings
+- Big cover: drag or click the progress bar to jump inside the song
+
 ## 1.2.1
 
 - New Flimmer logo: as app icon, on the home screen and in the startup animation

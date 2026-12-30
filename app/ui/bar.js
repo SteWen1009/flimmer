@@ -3,6 +3,7 @@
 import { CATALOG } from './catalog.js';
 import { send, onMessage, keyName } from './host.js';
 import { play, configureSound } from './sound.js';
+import { setLang, say } from './say.js';
 import { startPad } from './pad.js';
 import { ARROWS, nearest } from './focus.js';
 import { loadLogo, putLogo } from './logo.js';
@@ -63,7 +64,7 @@ function tile(run, app, cls) {
 function build() {
   const keep = items[index] && items[index].dataset.key;
   items = [];
-  const parts = [button('act', withKey('Startseite', 'F2'), () => { play('back'); send({ t: 'goHome' }); })];
+  const parts = [button('act', withKey(say('home'), 'F2'), () => { play('back'); send({ t: 'goHome' }); })];
   items[0].dataset.key = 'home';
 
   for (const run of data.apps) {
@@ -84,11 +85,11 @@ function build() {
     parts.push(n);
   }
 
-  parts.push(button('act', 'Neu laden', () => { play('on'); send({ t: 'reload' }); }));
+  parts.push(button('act', say('reload'), () => { play('on'); send({ t: 'reload' }); }));
   items[items.length - 1].dataset.key = 'reload';
   const cur = find(data.current);
   if (cur) {
-    parts.push(button('act', withKey(`${cur.name} schließen`, 'F4'), () => { play('off'); send({ t: 'closeApp', id: cur.id }); }));
+    parts.push(button('act', withKey(say('closeApp', { app: cur.name }), 'F4'), () => { play('off'); send({ t: 'closeApp', id: cur.id }); }));
     items[items.length - 1].dataset.key = 'close';
   }
 
@@ -111,11 +112,11 @@ function build() {
     ctl.className = 'ctl';
     const cmd = (c) => { play(c === 'pause' ? 'off' : 'on'); send({ t: 'media', id: now.id, cmd: c }); };
     const defs = [
-      ['previoustrack', 'Voriger Titel', 'M6 5h2.4v14H6zM19 5.4v13.2L9.4 12z'],
+      ['previoustrack', say('previousTrack'), 'M6 5h2.4v14H6zM19 5.4v13.2L9.4 12z'],
       now.playing
-        ? ['pause', 'Pause', 'M6.5 5h3.8v14H6.5zM13.7 5h3.8v14h-3.8z']
-        : ['play', 'Wiedergabe', 'M7 4.6v14.8L19.4 12z'],
-      ['nexttrack', 'Nächster Titel', 'M15.6 5H18v14h-2.4zM5 5.4 14.6 12 5 18.6z'],
+        ? ['pause', say('pause'), 'M6.5 5h3.8v14H6.5zM13.7 5h3.8v14h-3.8z']
+        : ['play', say('play'), 'M7 4.6v14.8L19.4 12z'],
+      ['nexttrack', say('nextTrack'), 'M15.6 5H18v14h-2.4zM5 5.4 14.6 12 5 18.6z'],
     ];
     defs.forEach(([c, label, d], i) => {
       const n = button('', icon(d), () => cmd(c));
@@ -167,7 +168,7 @@ startPad((k) => key(k === 'Home' ? 'Escape' : k));
 
 // Quick switch (Ctrl + Tab): shows the open apps, controlled by the host program.
 const sw = document.getElementById('switch');
-const HOME = { name: 'Startseite', light: '#aab4ae', deep: '#3a423e', ink: '#070908' };
+const HOME = { get name() { return say('home'); }, light: '#aab4ae', deep: '#3a423e', ink: '#070908' };
 let choices = [];
 let chosen = 0;
 
@@ -181,6 +182,7 @@ function mark() {
 }
 
 function openSwitch(m) {
+  setLang(m.state && m.state.settings && m.state.settings.lang, m.langs);
   data.own = (m.state && m.state.own) || [];
   choices = (m.apps || []).map((run) => ({ run, app: run.id === '' ? HOME : find(run.id) || { ...HOME, name: run.id } }))
     .map((c) => ({ ...c, node: tile(c.run, c.app, c.run.playing ? 'runs' : '') }));
@@ -196,6 +198,7 @@ onMessage((m) => {
   if (m.t === 'switchIndex') { chosen = m.index; return mark(); }
   if (m.t === 'switchEnd') { choices = []; document.body.classList.remove('switching'); return measure(); }
   if (m.t !== 'bar') return;
+  setLang(m.state && m.state.settings && m.state.settings.lang, m.langs);
   data = { apps: m.apps || [], own: (m.state && m.state.own) || [], current: m.current };
   if (m.state && m.state.settings) configureSound(m.state.settings.sound !== false, m.state.settings.volume ?? 60);
   const opening = m.open && !isOpen;

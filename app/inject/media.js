@@ -112,6 +112,51 @@
     return false;
   };
 
+  // Jump to a place in the song or video. Music players rarely allow moving their audio directly, so the
+  // page's own ways come first, one after the other, until the position is right.
+  async function seek(to) {
+    const near = () => {
+      const clock = document.querySelector('[data-testid="playback-position"]');
+      const shown = clock ? clock.textContent.split(':').reduce((sum, x) => sum * 60 + Number(x), 0) : NaN;
+      return Math.abs(progress(isPlaying()).pos - to) < 4 || Math.abs(shown - to) < 4;
+    };
+    const dur = progress(isPlaying()).dur;
+    if (!canSeek(dur)) return false;
+    const ways = [
+      () => handlers.seekto && (handlers.seekto({ action: 'seekto', seekTime: to, fastSeek: false }), true),
+      () => {
+        const bar = document.querySelector('[data-testid="playback-progressbar"] [data-testid="progress-bar"], [data-testid="progress-bar"]');
+        const r = bar && bar.getBoundingClientRect();
+        if (!r || r.width < 20) return false;
+        const at = { bubbles: true, cancelable: true, composed: true, view: window, button: 0, clientX: r.left + r.width * to / dur, clientY: r.top + r.height / 2 };
+        for (const [Type, name, buttons] of [[PointerEvent, 'pointerdown', 1], [MouseEvent, 'mousedown', 1], [PointerEvent, 'pointermove', 1], [MouseEvent, 'mousemove', 1], [PointerEvent, 'pointerup', 0], [MouseEvent, 'mouseup', 0], [MouseEvent, 'click', 0]]) bar.dispatchEvent(new Type(name, { ...at, buttons, pointerId: 1, isPrimary: true }));
+        return true;
+      },
+      () => {
+        const range = document.querySelector('[data-testid="playback-progressbar"] input[type=range]');
+        if (!range) return false;
+        const max = Number(range.max) || 1;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(range, String(max * to / dur));
+        for (const name of ['input', 'change']) range.dispatchEvent(new Event(name, { bubbles: true }));
+        return true;
+      },
+      () => {
+        if (location.hostname === 'open.spotify.com') return false;
+        const m = miniVideo || bigVideo() || [...media()].find((x) => !x.paused) || [...media()].find((x) => x.currentTime > 0);
+        if (!m || !isFinite(m.duration)) return false;
+        m.currentTime = to;
+        return true;
+      },
+    ];
+    for (const way of ways) {
+      try { if (!way()) continue; } catch { continue; }
+      for (let i = 0; i < 6; i++) { await new Promise((ok) => setTimeout(ok, 120)); if (near()) { report(); return true; } }
+    }
+    post({ t: 'log', text: 'seek: no way worked' });
+    report();
+    return false;
+  }
+
   // Leaving a video app: pause everything that is playing.
   const leave = () => { for (const m of media()) if (!m.paused) m.pause(); report(); };
 
@@ -250,7 +295,7 @@
     return false;
   };
 
-  Object.defineProperty(window, '__flimmer', { value: { cmd, leave, report, handlers, canMini, mini, route, fill, inMini: () => !!miniVideo }, enumerable: false });
+  Object.defineProperty(window, '__flimmer', { value: { cmd, seek, leave, report, handlers, canMini, mini, route, fill, inMini: () => !!miniVideo }, enumerable: false });
 
   // Text fields: there Home and Backspace belong to typing.
   const editable = (n) => {

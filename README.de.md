@@ -1,7 +1,10 @@
 <div align="center">
 
 <a href="README.md"><img src="docs/lang-en-off.svg" alt="English" height="30"></a>&nbsp;
-<a href="README.de.md"><img src="docs/lang-de-on.svg" alt="Deutsch" height="30"></a>
+<a href="README.de.md"><img src="docs/lang-de-on.svg" alt="Deutsch" height="30"></a>&nbsp;
+<a href="README.fr.md"><img src="docs/lang-fr-off.svg" alt="Français" height="30"></a>&nbsp;
+<a href="README.es.md"><img src="docs/lang-es-off.svg" alt="Español" height="30"></a>&nbsp;
+<a href="README.ru.md"><img src="docs/lang-ru-off.svg" alt="Русский" height="30"></a>
 
 <br>
 
@@ -11,16 +14,22 @@
 </picture>
 
 **Netflix, YouTube, Spotify, Twitch und rund 60 weitere Dienste in einer App.**<br>
-Dunkel, schlicht und bedient wie Apple TV oder PlayStation.
+Dunkel, schlicht und bedient wie Apple TV oder PlayStation. In fünf Sprachen.
 
 <a href="https://github.com/SteWen1009/flimmer/releases/latest/download/Flimmer.exe"><img src="docs/windows-de.svg" alt="Für Windows laden" height="64"></a>&nbsp;&nbsp;
 <a href="https://github.com/SteWen1009/flimmer/releases/latest/download/Flimmer.dmg"><img src="docs/mac-de.svg" alt="Für Mac laden" height="64"></a>
 
-[Alle Versionen und Neuigkeiten](https://github.com/SteWen1009/flimmer/releases)
+[Alle Versionen](https://github.com/SteWen1009/flimmer/releases) und [was sich geändert hat](CHANGELOG.md) (auf Englisch)
 
 <img src="docs/start.jpg" width="820" alt="Startbildschirm mit den Apps in einer Reihe, YouTube ist ausgewählt und leuchtet">
 
 </div>
+
+## Spricht deine Sprache
+
+<img src="docs/languages.jpg" width="820" alt="Das große Cover mit Songtext in fünf Sprachen">
+
+English, Deutsch, Français, Español und Русский. Flimmer startet in der Sprache deines Systems. Spricht es die nicht, nimmt es die nächste aus der Sprachliste deines Systems, sonst Englisch. Umstellen kannst du jederzeit in den Einstellungen, ohne Neustart.
 
 ## Installieren
 
@@ -42,11 +51,11 @@ Beide Meldungen kommen, weil Flimmer kein bezahltes Zertifikat hat.
 
 ## Was es kann
 
-<img src="docs/cover.jpg" width="820" alt="Großes Cover mit Songtext daneben und dem nächsten Lied unten rechts">
+<img src="docs/cover-de.jpg" width="820" alt="Großes Cover mit Songtext daneben und dem nächsten Lied unten rechts">
 
 - **Alles in einem Fenster:** Jede App läuft direkt in Flimmer, ohne Tabs und Adressleiste.
 - **Mini-Player:** Gehst du zur Startseite, läuft das Video klein weiter.
-- **Großes Cover:** Klick auf das Cover unten links. Bei Spotify mit Songtext und dem nächsten Lied.
+- **Großes Cover:** Klick auf das Cover unten links. Am Balken ziehst du zu jeder Stelle im Lied. Bei Spotify mit Songtext und dem nächsten Lied.
 - **Suche:** Einfach lostippen und auswählen, wo gesucht wird.
 - **Schnell wechseln:** Strg + Tab halten und durch die offenen Apps springen.
 - **Gekaufte Apple-TV-Filme:** Die Apple-TV-Kachel startet Apples eigene App, ganz ohne Abo.
@@ -73,6 +82,6 @@ Mit der Maus: In einer App an den oberen Rand fahren, dort erscheinen „Startse
 
 ---
 
-Du willst mitbauen? [So ist Flimmer aufgebaut](docs/DEVELOPMENT.md) (auf Englisch).
+Du willst mitbauen oder deine Sprache ergänzen? [So ist Flimmer aufgebaut](docs/DEVELOPMENT.md) (auf Englisch).
 
 <sub>Flimmer gehört zu keinem der Dienste. Namen und Icons gehören ihren Inhabern, die Icons lädt die App direkt vom jeweiligen Dienst. Abos und Konten brauchst du wie gewohnt.</sub>

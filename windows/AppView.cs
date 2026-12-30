@@ -77,7 +77,7 @@ namespace Flimmer
             if (Disposed) return;
 
             await Core.AddScriptToExecuteOnDocumentCreatedAsync(Resources.Text("inject/media.js").Replace("/*PLAYER*/", PlayerPath));
-            await Core.AddScriptToExecuteOnDocumentCreatedAsync(Resources.Text("inject/leave.js"));
+            await Core.AddScriptToExecuteOnDocumentCreatedAsync(Resources.Text("inject/leave.js").Replace("/*WORDS*/['Home', 'Close', 'Quick menu']/*END*/", Lang.Bar));
             if (Info.Id == "spotify") await Core.AddScriptToExecuteOnDocumentCreatedAsync(Resources.Text("inject/spotify.js"));
             if (IsTv)
             {
@@ -116,7 +116,7 @@ namespace Flimmer
             Core.ProcessFailed += (s, e) =>
             {
                 Log.Write(Info.Id + ": " + e.ProcessFailedKind + " " + e.Reason);
-                if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) Failed?.Invoke("ist abgestürzt. Öffne es einfach nochmal.");
+                if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) Failed?.Invoke("error.crashed");
             };
             Core.FrameCreated += (s, e) =>
             {
@@ -217,14 +217,14 @@ namespace Flimmer
                 case CoreWebView2WebErrorStatus.Disconnected:
                 case CoreWebView2WebErrorStatus.CannotConnect:
                 case CoreWebView2WebErrorStatus.ServerUnreachable:
-                    text = "ist gerade nicht erreichbar. Prüf deine Internetverbindung."; break;
+                    text = "error.unreachable"; break;
                 case CoreWebView2WebErrorStatus.Timeout:
-                    text = "antwortet nicht. Probier es gleich nochmal."; break;
+                    text = "error.timeout"; break;
                 case CoreWebView2WebErrorStatus.CertificateCommonNameIsIncorrect:
                 case CoreWebView2WebErrorStatus.CertificateExpired:
                 case CoreWebView2WebErrorStatus.CertificateIsInvalid:
                 case CoreWebView2WebErrorStatus.CertificateRevoked:
-                    text = "hat kein gültiges Sicherheitszertifikat und wurde nicht geöffnet."; break;
+                    text = "error.certificate"; break;
                 default: return;   // aborted redirects and the like
             }
             if (!ready.Task.IsCompleted) Failed?.Invoke(text);
@@ -275,6 +275,19 @@ namespace Flimmer
             if (Array.IndexOf(new[] { "play", "pause", "nexttrack", "previoustrack", "seekbackward", "seekforward" }, cmd) < 0) return;
             lastCommand = DateTime.UtcNow;
             Core.ExecuteScriptAsync("window.__flimmer&&window.__flimmer.cmd('" + cmd + "')");
+        }
+
+        internal void SeekTo(double to)
+        {
+            if (Core == null || Disposed) return;
+            lastCommand = DateTime.UtcNow;
+            Core.ExecuteScriptAsync("window.__flimmer&&window.__flimmer.seek(" + Math.Max(0, to).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + ")");
+        }
+
+        /// <summary>New labels for the bar at the top edge after the language changed.</summary>
+        internal void ApplyLanguage()
+        {
+            if (Core != null && !Disposed) Core.ExecuteScriptAsync("window.__flimmerLeave&&window.__flimmerLeave.words(" + Lang.Bar + ")");
         }
 
         /// <summary>Fetch lyrics while the big cover is open.</summary>
@@ -328,7 +341,7 @@ namespace Flimmer
     internal sealed class PopupPane : WebPane
     {
         private readonly Label address = new Label { ForeColor = Color.FromArgb(240, 243, 238), AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
-        private readonly Label hint = new Label { ForeColor = Color.FromArgb(147, 155, 149), Text = "Esc schließt", TextAlign = ContentAlignment.MiddleRight };
+        private readonly Label hint = new Label { ForeColor = Color.FromArgb(147, 155, 149), Text = Lang.Say("sys.escCloses"), TextAlign = ContentAlignment.MiddleRight };
         private readonly Panel frame = new Panel { BackColor = Color.FromArgb(27, 31, 29) };
 
         internal async Task OpenAsync(Control parent, Action close, Func<uint, bool, bool, bool> forward)

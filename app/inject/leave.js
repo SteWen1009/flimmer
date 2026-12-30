@@ -4,6 +4,7 @@
   if (window.top !== window || window.__flimmerLeave) return;
   const MAC = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.flimmer);
   const post = (m) => { try { (MAC ? window.webkit.messageHandlers.flimmer : window.chrome.webview).postMessage(m); } catch { /* without Flimmer */ } };
+  let WORDS = /*WORDS*/['Home', 'Close', 'Quick menu']/*END*/;
   let host = null, box = null, hideTimer = 0, edgeTimer = 0;
 
   const CSS = `
@@ -24,7 +25,7 @@
     sheet.replaceSync(CSS);
     root.adoptedStyleSheets = [sheet];
     box = document.createElement('div');
-    for (const [text, key, t] of [['Startseite', MAC ? '⌘ S' : 'F2', 'goHome'], ['Schließen', MAC ? '⌘ W' : 'F4', 'closeMe'], ['Schnellmenü', MAC ? '⌘ K' : 'F1', 'menu']]) {
+    for (const [text, key, t] of [[WORDS[0], MAC ? '⌘ S' : 'F2', 'goHome'], [WORDS[1], MAC ? '⌘ W' : 'F4', 'closeMe'], [WORDS[2], MAC ? '⌘ K' : 'F1', 'menu']]) {
       const b = document.createElement('button');
       const k = document.createElement('kbd');
       b.tabIndex = -1;
@@ -69,5 +70,5 @@
     }
   }, true);
 
-  Object.defineProperty(window, '__flimmerLeave', { value: { hint: () => show(5000) }, enumerable: false });
+  Object.defineProperty(window, '__flimmerLeave', { value: { hint: () => show(5000), words: (w) => { WORDS = w; if (host) { host.remove(); host = box = null; } } }, enumerable: false });
 })();

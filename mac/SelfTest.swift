@@ -51,6 +51,7 @@ import WebKit
         await pause(4)
         let tiles = await s.shell.ask("document.querySelectorAll('#row .tube').length") as? Int ?? 0
         check("Home screen", tiles > 5, tiles)
+        check("Texts", Lang.say("settings") != "settings" && Lang.say("mac.move") != "mac.move", "\(Lang.current): \(Lang.say("settings")) | \(Lang.system.joined(separator: ", "))")
         check("Fonts", await s.shell.yes("document.fonts.ready.then(()=>[...document.fonts].filter(f=>f.status==='loaded').length>1)"))
         check("Sounds", true, await s.shell.ask("(()=>{const a=new AudioContext();return new Promise(r=>setTimeout(()=>r(a.state),400))})()"), must: false)
         await until(20) { Icons.stamp("netflix") > 0 && Icons.stamp("spotify") > 0 }

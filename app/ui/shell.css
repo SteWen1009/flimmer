@@ -6,13 +6,17 @@
   src: url('fonts/anybody.woff2') format('woff2');
   font-weight: 100 900;
   font-stretch: 50% 150%;
-  unicode-range: U+0000-002A, U+002C-FFFF;   /* the plus is tiny in this font, so it comes from the second one */
+  unicode-range: U+0000-002A, U+002C-0300, U+0302-03FF, U+0460-2115, U+2117-FFFF;   /* the plus is tiny in this font, so it comes from the second one */
 }
 @font-face {
   font-family: 'Instrument Sans';
   src: url('fonts/instrument-sans.woff2') format('woff2');
   font-weight: 400 700;
 }
+
+/* Cyrillic: neither of the two has it. Same roles, wide for names, plain for text */
+@font-face { font-family: 'Anybody'; src: url('fonts/unbounded-cyrillic.woff2') format('woff2'); font-weight: 100 900; font-stretch: 50% 150%; size-adjust: 86%; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Instrument Sans'; src: url('fonts/onest-cyrillic.woff2') format('woff2'); font-weight: 100 900; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
 
 @property --light { syntax: '<color>'; inherits: true; initial-value: #333; }
 
@@ -290,8 +294,17 @@ body[data-view='now'] #now { visibility: visible; opacity: 1; transition-delay: 
 #now h1 { font: 560 calc(var(--u) * 4.4)/1.08 var(--name); font-stretch: 112%; margin: 0 0 calc(var(--u) * 1.2); text-wrap: balance; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; padding-block: .06em; }
 #now h1.long { font-size: calc(var(--u) * 3); }
 #now .who { font-size: calc(var(--u) * 1.9); color: #ffffffb8; }
-#now .line { height: calc(var(--u) * .28); border-radius: 1em; background: #ffffff2e; margin: calc(var(--u) * 3) 0 calc(var(--u) * 1.6); overflow: hidden; }
+/* Progress: thin at rest, thicker with a handle and times when you reach for it */
+#now .line { position: relative; padding: calc(var(--u) * .9) 0; margin: calc(var(--u) * 2.1) 0 calc(var(--u) * .7); cursor: pointer; touch-action: none; }
+#now .line div { position: relative; height: calc(var(--u) * .28); border-radius: 1em; background: #ffffff2e; overflow: hidden; transition: height .15s var(--ease); }
 #now .line i { display: block; height: 100%; width: 100%; border-radius: inherit; background: #fff; transform-origin: left; transform: scaleX(var(--done, 0)); }
+#now .line::after { content: ''; position: absolute; left: calc(var(--done, 0) * 100%); top: 50%; width: calc(var(--u) * 1.15); aspect-ratio: 1; margin: calc(var(--u) * -.575); border-radius: 50%; background: #fff; transform: scale(0); transition: transform .15s var(--ease); }
+#now .line span { position: absolute; top: calc(var(--u) * 1.75); font-size: calc(var(--u) * 1); font-variant-numeric: tabular-nums; color: #ffffffa6; opacity: 0; transition: opacity .15s linear; pointer-events: none; }
+#now .line .at { left: 0; } #now .line .of { right: 0; }
+#now .line:not(.fixed):is(:hover, .drag) div, #now.marked .line.f div { height: calc(var(--u) * .5); }
+#now .line:not(.fixed):is(:hover, .drag)::after, #now.marked .line.f::after { transform: none; }
+#now .line:is(:hover, .drag) span, #now.marked .line.f span { opacity: 1; }
+#now .line.fixed { cursor: default; }
 #now .line.off { visibility: hidden; }
 #now .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: calc(var(--u) * 1.4); }
 #now .ctl { margin-left: calc(var(--u) * -.9); }
@@ -318,7 +331,7 @@ body[data-view='now'] #now { visibility: visible; opacity: 1; transition-delay: 
 #now.text .cover { width: 100%; }
 #now.text h1 { font-size: calc(var(--u) * 2.3); margin-bottom: calc(var(--u) * .5); -webkit-line-clamp: 2; }
 #now.text .who { font-size: calc(var(--u) * 1.4); }
-#now.text .line { margin: calc(var(--u) * 1.5) 0 calc(var(--u) * .6); }
+#now.text .line { margin: calc(var(--u) * .7) 0 calc(var(--u) * .5); }
 #now.text #lyrics {
   display: block; grid-area: 1 / 2 / 3 / 3; align-self: center; height: 78vh; overflow: hidden;
   mask-image: linear-gradient(transparent, #000 22%, #000 72%, transparent);
@@ -338,7 +351,7 @@ body[data-view='now'] #now { visibility: visible; opacity: 1; transition-delay: 
 #now.free #lyrics p { opacity: .82; font-size: calc(var(--u) * 2.2); padding: calc(var(--u) * .4) 0; }
 
 /* Lyrics switch: there when you look for it, otherwise not */
-#words { position: absolute; z-index: 1; right: calc(var(--pad) + var(--u) * 6.4); top: calc(var(--u) * 2.1); width: calc(var(--u) * 3.4); height: calc(var(--u) * 3.4); display: grid; place-items: center; border-radius: 50%; opacity: .26; transition: opacity .4s linear; }
+#words { position: absolute; z-index: 1; right: calc(var(--pad) + var(--clock, 5em) + var(--u) * 1.6); top: calc(var(--u) * 2.1); width: calc(var(--u) * 3.4); height: calc(var(--u) * 3.4); display: grid; place-items: center; border-radius: 50%; opacity: .26; transition: opacity .4s linear; }
 #words[hidden] { display: none; }
 #words svg { width: calc(var(--u) * 1.6); fill: #fff; }
 #words:hover { opacity: .9; }

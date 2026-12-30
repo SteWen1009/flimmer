@@ -19,6 +19,7 @@ import Cocoa
         let s = Stage(testDir: test)
         stage = s
         menu(s)
+        s.languageChanged = { [weak self, weak s] in if let self, let s { self.menu(s) } }
         NSApp.activate(ignoringOtherApps: true)
     }
 
@@ -39,27 +40,27 @@ import Cocoa
             return i
         }
         add("Flimmer", [
-            item("Über Flimmer", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""),
+            item(Lang.say("mac.about"), #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""),
             .separator(),
-            item("Flimmer ausblenden", #selector(NSApplication.hide(_:)), "h"),
-            item("Andere ausblenden", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
+            item(Lang.say("mac.hide"), #selector(NSApplication.hide(_:)), "h"),
+            item(Lang.say("mac.hideOthers"), #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
             .separator(),
-            item("Flimmer beenden", #selector(NSApplication.terminate(_:)), "q"),
+            item(Lang.say("mac.quit"), #selector(NSApplication.terminate(_:)), "q"),
         ])
         // Without this menu copy and paste would not work in the sign-in fields
-        add("Bearbeiten", [
-            item("Widerrufen", Selector(("undo:")), "z"), item("Wiederholen", Selector(("redo:")), "z", [.command, .shift]), .separator(),
-            item("Ausschneiden", #selector(NSText.cut(_:)), "x"), item("Kopieren", #selector(NSText.copy(_:)), "c"),
-            item("Einfügen", #selector(NSText.paste(_:)), "v"), item("Alles auswählen", #selector(NSText.selectAll(_:)), "a"),
+        add(Lang.say("mac.edit"), [
+            item(Lang.say("mac.undo"), Selector(("undo:")), "z"), item(Lang.say("mac.redo"), Selector(("redo:")), "z", [.command, .shift]), .separator(),
+            item(Lang.say("mac.cut"), #selector(NSText.cut(_:)), "x"), item(Lang.say("mac.copy"), #selector(NSText.copy(_:)), "c"),
+            item(Lang.say("mac.paste"), #selector(NSText.paste(_:)), "v"), item(Lang.say("mac.selectAll"), #selector(NSText.selectAll(_:)), "a"),
         ])
-        add("Gehe zu", [
-            item("Startseite", #selector(Stage.menuHome), "s", to: s), item("App schließen", #selector(Stage.menuClose), "w", to: s),
-            item("Schnellmenü", #selector(Stage.menuBar), "k", to: s), item("Neu laden", #selector(Stage.menuReload), "r", to: s),
-            .separator(), item("Nächste offene App", #selector(Stage.menuNext), "\t", .control, to: s),
+        add(Lang.say("mac.go"), [
+            item(Lang.say("home"), #selector(Stage.menuHome), "s", to: s), item(Lang.say("opt.close"), #selector(Stage.menuClose), "w", to: s),
+            item(Lang.say("quickMenu"), #selector(Stage.menuBar), "k", to: s), item(Lang.say("reload"), #selector(Stage.menuReload), "r", to: s),
+            .separator(), item(Lang.say("mac.nextApp"), #selector(Stage.menuNext), "\t", .control, to: s),
         ])
-        add("Fenster", [
-            item("Im Dock ablegen", #selector(NSWindow.performMiniaturize(_:)), "m"),
-            item("Vollbild", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
+        add(Lang.say("set.window"), [
+            item(Lang.say("mac.minimize"), #selector(NSWindow.performMiniaturize(_:)), "m"),
+            item(Lang.say("mac.fullscreen"), #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
         ])
         NSApp.mainMenu = bar
     }

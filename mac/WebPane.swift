@@ -112,7 +112,7 @@ final class PaneView: NSView {
     }
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
         let a = NSAlert(); a.messageText = frame.request.url?.host ?? "Flimmer"; a.informativeText = message
-        a.addButton(withTitle: "OK"); a.addButton(withTitle: "Abbrechen")
+        a.addButton(withTitle: "OK"); a.addButton(withTitle: Lang.say("cancel"))
         completionHandler(a.runModal() == .alertFirstButtonReturn)
     }
     // A TV app needs neither camera nor microphone

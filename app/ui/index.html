@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
@@ -17,61 +17,61 @@
 <main id="home" class="view">
   <header class="top">
     <img class="brand" src="brand/mark.png" alt="Flimmer">
-    <nav id="top" aria-label="Menü">
-      <button data-act="update" hidden>Update installieren</button>
-      <button data-act="search">Suche</button>
-      <button data-act="settings">Einstellungen</button>
-      <button data-act="quit">Beenden</button>
+    <nav id="top" data-label="menu">
+      <button data-act="update" hidden data-say="update.button"></button>
+      <button data-act="search" data-say="search"></button>
+      <button data-act="settings" data-say="settings"></button>
+      <button data-act="quit" data-say="quit"></button>
     </nav>
     <time id="clock"></time>
   </header>
 
-  <div id="row" role="list" aria-label="Apps"></div>
+  <div id="row" role="list" data-label="apps"></div>
   <p id="note" aria-live="polite"></p>
 
   <footer class="bottom">
     <div id="player" hidden>
-      <button class="art" data-media="big" aria-label="Groß anzeigen"></button>
+      <button class="art" data-media="big" data-label="showCover"></button>
       <div class="meta"><b></b><span></span></div>
       <div class="ctl">
-        <button data-media="previous" aria-label="Zurück"><svg viewBox="0 0 24 24"><path class="i-track" d="M6 5h2.4v14H6zM19 5.4v13.2L9.4 12z"/><path class="i-seek" d="M11.6 5.6v12.8L3 12zM20.6 5.6v12.8L12 12z"/></svg></button>
-        <button data-media="toggle" aria-label="Wiedergabe oder Pause"><svg viewBox="0 0 24 24"><path class="i-play" d="M7 4.6v14.8L19.4 12z"/><path class="i-pause" d="M6.5 5h3.8v14H6.5zM13.7 5h3.8v14h-3.8z"/></svg></button>
-        <button data-media="next" aria-label="Weiter"><svg viewBox="0 0 24 24"><path class="i-track" d="M15.6 5H18v14h-2.4zM5 5.4 14.6 12 5 18.6z"/><path class="i-seek" d="M12.4 5.6v12.8L21 12zM3.4 5.6v12.8L12 12z"/></svg></button>
+        <button data-media="previous" data-label="previousTrack"><svg viewBox="0 0 24 24"><path class="i-track" d="M6 5h2.4v14H6zM19 5.4v13.2L9.4 12z"/><path class="i-seek" d="M11.6 5.6v12.8L3 12zM20.6 5.6v12.8L12 12z"/></svg></button>
+        <button data-media="toggle" data-label="playPause"><svg viewBox="0 0 24 24"><path class="i-play" d="M7 4.6v14.8L19.4 12z"/><path class="i-pause" d="M6.5 5h3.8v14H6.5zM13.7 5h3.8v14h-3.8z"/></svg></button>
+        <button data-media="next" data-label="nextTrack"><svg viewBox="0 0 24 24"><path class="i-track" d="M15.6 5H18v14h-2.4zM5 5.4 14.6 12 5 18.6z"/><path class="i-seek" d="M12.4 5.6v12.8L21 12zM3.4 5.6v12.8L12 12z"/></svg></button>
       </div>
     </div>
     <p id="hints"></p>
   </footer>
 </main>
 
-<section id="apps" class="view" aria-label="Alle Apps"></section>
-<section id="settings" class="view" aria-label="Einstellungen"></section>
-<section id="add" class="view" aria-label="Eigene App hinzufügen"></section>
+<section id="apps" class="view" data-label="apps"></section>
+<section id="settings" class="view" data-label="settings"></section>
+<section id="add" class="view" data-label="addApp"></section>
 
-<section id="search" class="view" aria-label="Suche"></section>
+<section id="search" class="view" data-label="search"></section>
 
-<section id="now" class="view" aria-label="Läuft gerade">
-  <button id="words" aria-label="Songtext" hidden><svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zM4 11h11v2H4zM4 16h14v2H4z"/></svg></button>
+<section id="now" class="view" data-label="nowPlaying">
+  <button id="words" data-label="lyrics" hidden><svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zM4 11h11v2H4zM4 16h14v2H4z"/></svg></button>
   <time></time>
   <div class="stage">
     <div class="cover"><img alt="" hidden><img alt="" hidden></div>
     <div class="info">
       <h1></h1>
       <p class="who"></p>
-      <div class="line"><i></i></div>
+      <div class="line" data-f="line" role="slider" tabindex="-1" data-label="nowPlaying" aria-valuemin="0"><div><i></i></div><span class="at"></span><span class="of"></span></div>
       <div class="row">
       <div class="ctl">
-        <button data-f="ctl" data-media="previous" aria-label="Zurück"><svg viewBox="0 0 24 24"><path class="i-track" d="M6 5h2.4v14H6zM19 5.4v13.2L9.4 12z"/><path class="i-seek" d="M11.6 5.6v12.8L3 12zM20.6 5.6v12.8L12 12z"/></svg></button>
-        <button data-f="ctl" data-media="toggle" aria-label="Wiedergabe oder Pause"><svg viewBox="0 0 24 24"><path class="i-play" d="M7 4.6v14.8L19.4 12z"/><path class="i-pause" d="M6.5 5h3.8v14H6.5zM13.7 5h3.8v14h-3.8z"/></svg></button>
-        <button data-f="ctl" data-media="next" aria-label="Weiter"><svg viewBox="0 0 24 24"><path class="i-track" d="M15.6 5H18v14h-2.4zM5 5.4 14.6 12 5 18.6z"/><path class="i-seek" d="M12.4 5.6v12.8L21 12zM3.4 5.6v12.8L12 12z"/></svg></button>
+        <button data-f="ctl" data-media="previous" data-label="previousTrack"><svg viewBox="0 0 24 24"><path class="i-track" d="M6 5h2.4v14H6zM19 5.4v13.2L9.4 12z"/><path class="i-seek" d="M11.6 5.6v12.8L3 12zM20.6 5.6v12.8L12 12z"/></svg></button>
+        <button data-f="ctl" data-media="toggle" data-label="playPause"><svg viewBox="0 0 24 24"><path class="i-play" d="M7 4.6v14.8L19.4 12z"/><path class="i-pause" d="M6.5 5h3.8v14H6.5zM13.7 5h3.8v14h-3.8z"/></svg></button>
+        <button data-f="ctl" data-media="next" data-label="nextTrack"><svg viewBox="0 0 24 24"><path class="i-track" d="M15.6 5H18v14h-2.4zM5 5.4 14.6 12 5 18.6z"/><path class="i-seek" d="M12.4 5.6v12.8L21 12zM3.4 5.6v12.8L12 12z"/></svg></button>
       </div>
       <button class="btn" data-f="btn" data-media="app"></button>
       </div>
     </div>
-    <div id="lyrics" aria-label="Songtext"><div></div></div>
+    <div id="lyrics" data-label="lyrics"><div></div></div>
   </div>
   <div id="next" hidden>
     <ol></ol>
-    <button data-media="next"><i></i><span><small>Als Nächstes</small><b></b></span></button>
+    <button data-media="next"><i></i><span><small data-say="upNext"></small><b></b></span></button>
   </div>
 </section>
 

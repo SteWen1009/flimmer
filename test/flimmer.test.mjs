@@ -25,7 +25,7 @@ async function shell(state = null, env = {}, viewport = { width: 1600, height: 9
   p.press = async (...ks) => { for (const k of ks) { await p.keyboard.press(k); await p.waitForTimeout(30); } };
   p.lit = () => p.evaluate(() => document.querySelector(`#${document.body.dataset.view} .tube.lit .n`)?.textContent);
   p.saved = async () => (await p.sent('save')).at(-1)?.state;
-  await p.recv({ t: 'init', env: { version: '1.0.0', screens: 2, ...env }, state });
+  await p.recv({ t: 'init', env: { version: '1.0.0', screens: 2, langs: ['de-AT'], ...env }, state });
   return p;
 }
 
@@ -59,8 +59,8 @@ test('Enter opens the app, Esc cancels loading, then it goes on', async () => {
 test('The error message names the app', async () => {
   const p = await shell();
   await p.press('Enter');
-  await p.recv({ t: 'home', id: 'netflix', message: 'ist gerade nicht erreichbar.' });
-  assert.equal(await p.textContent('#note'), 'Netflix ist gerade nicht erreichbar.');
+  await p.recv({ t: 'home', id: 'netflix', message: 'error.unreachable' });
+  assert.equal(await p.textContent('#note'), 'Netflix ist gerade nicht erreichbar. Prüf deine Internetverbindung.');
 });
 
 test('Options: moving, removing and adding back is saved', async () => {
@@ -101,7 +101,7 @@ test('Own app: checks the input, creates and deletes it again', async () => {
 
 test('Settings change with Enter and arrows', async () => {
   const p = await shell();
-  await p.press('ArrowUp', 'ArrowRight', 'Enter', 'Enter');
+  await p.press('ArrowUp', 'ArrowRight', 'Enter', 'ArrowDown', 'Enter');
   assert.equal((await p.saved()).settings.sound, false);
   await p.press('ArrowDown', 'ArrowRight');
   assert.equal((await p.saved()).settings.volume, 70);
@@ -125,8 +125,8 @@ test('Apple TV starts the Windows app, or the website if you prefer', async () =
   const p = await shell({ v: 1, pinned: ['appletv'], last: 'appletv' });
   await p.press('Enter');
   assert.equal((await p.sent('open'))[0].app.native, 'AppleInc.AppleTVWin_');
-  await p.recv({ t: 'home', id: 'appletv', message: 'ist noch nicht installiert.' });
-  assert.equal(await p.textContent('#note'), 'Apple TV ist noch nicht installiert.');
+  await p.recv({ t: 'home', id: 'appletv', message: 'error.notInstalled' });
+  assert.match(await p.textContent('#note'), /^Apple TV ist noch nicht installiert\./);
   const q = await shell({ v: 1, pinned: ['appletv'], last: 'appletv', settings: { appleTv: 'web' } });
   await q.press('Enter');
   assert.equal((await q.sent('open'))[0].app.native, '');
@@ -389,7 +389,7 @@ test('Quick switch: card shows open apps and follows the selection', async () =>
   await p.goto(ui.url + 'bar.html');
   const recv = (m) => p.evaluate((x) => window.__recv(x), m);
   await recv({ t: 'switchIndex', index: 1 });
-  await recv({ t: 'switch', index: 1, state: null, apps: [{ id: 'spotify', title: 'Lied', artist: 'Band', playing: true }, { id: '' }, { id: 'twitch' }] });
+  await recv({ t: 'switch', index: 1, state: null, langs: ['de-DE'], apps: [{ id: 'spotify', title: 'Lied', artist: 'Band', playing: true }, { id: '' }, { id: 'twitch' }] });
   assert.deepEqual(await p.$$eval('#switch .n', (l) => l.map((n) => n.textContent)), ['Spotify', 'Startseite', 'Twitch']);
   assert.equal(await p.textContent('#switch .lit .n'), 'Startseite');
   await recv({ t: 'switchIndex', index: 0 });
@@ -571,6 +571,119 @@ test('Update: shows the German news from the hidden part of the release text', a
   await p.click('[data-act=update]');
   assert.equal(await p.textContent('#sheet p'), 'Neues Logo\nSchneller');
   await p.close();
+});
+
+test('Languages: follow the system, fall back to English and can be switched at once', async () => {
+  const top = (p) => p.textContent('#top [data-act=settings]');
+  for (const [langs, word, tag] of [[['fr-CA', 'en-US'], 'Réglages', 'fr'], [['es-MX'], 'Ajustes', 'es'], [['ru-RU'], 'Настройки', 'ru'], [['it-IT', 'de-CH'], 'Einstellungen', 'de'], [['ja-JP'], 'Settings', 'en'], [['zh-CN', 'ko-KR'], 'Settings', 'en']]) {
+    const p = await shell(null, { langs });
+    assert.equal(await top(p), word, langs.join());
+    assert.equal(await p.evaluate(() => document.documentElement.lang), tag);
+    await p.close();
+  }
+  const p = await shell(null, { langs: ['fr-FR'] });
+  await p.click('[data-act=settings]');
+  assert.match(await p.textContent('#settings .opt.f'), /Automatique \(Français\)/);
+  await p.press('ArrowRight', 'ArrowRight');
+  assert.equal((await p.saved()).settings.lang, 'de');
+  assert.equal(await p.textContent('#settings h1'), 'Einstellungen');
+  assert.match(await p.textContent('#settings .opt.f'), /Sprache.*Deutsch/, 'the row stays selected');
+  await p.press('Escape');
+  assert.equal(await top(p), 'Einstellungen');
+  const own = await shell({ v: 1, pinned: ['netflix'], settings: { lang: 'ru' } }, { langs: ['de-DE'] });
+  assert.equal(await top(own), 'Настройки', 'the own choice beats the system');
+  assert.deepEqual([...p.errors, ...own.errors], []);
+});
+
+test('Languages: every file has the same keys and placeholders, every text used exists', async () => {
+  const { LANGUAGES } = await import('../app/ui/say.js');
+  const { CATEGORIES, OWN_COLORS } = await import('../app/ui/catalog.js');
+  const holes = (t) => (t.match(/\{\w+\}/g) || []).sort().join();
+  for (const [id, texts] of Object.entries(LANGUAGES)) {
+    assert.deepEqual(Object.keys(texts), Object.keys(LANGUAGES.en), id);
+    for (const k in texts) { assert.ok(texts[k].trim(), `${id} ${k}`); assert.equal(holes(texts[k]), holes(LANGUAGES.en[k]), `${id} ${k}`); }
+  }
+  const used = new Set([...CATEGORIES.map((c) => `cat.${c.id}`), ...OWN_COLORS.map((c) => `color.${c.id}`)]);
+  for (const f of ['app/ui/shell.js', 'app/ui/bar.js', 'app/ui/index.html', 'app/ui/bar.html']) {
+    const text = await file(f);
+    for (const m of text.matchAll(/\bsay\(([^()]*)/g)) for (const k of m[1].matchAll(/'([a-zA-Z.]+)'/g)) used.add(k[1]);
+    for (const m of text.matchAll(/data-(?:say|label)="([^"]+)"/g)) used.add(m[1]);
+  }
+  for (const k of ['new', 'offline']) used.delete(k);
+  for (const k of used) assert.ok(k in LANGUAGES.en, `missing text: ${k}`);
+});
+
+test('Languages: nothing is cut off or sticks out in any of them', async () => {
+  for (const lang of ['de', 'en', 'fr', 'es', 'ru']) for (const viewport of [{ width: 1600, height: 900 }, { width: 700, height: 900 }, { width: 420, height: 760 }]) {
+    const p = await shell({ v: 1, pinned: ['netflix', 'spotify'], settings: { lang } }, {}, viewport);
+    const wide = () => p.evaluate(() => [...document.querySelectorAll('#top button, #clock, #hints, #note, .opt b, .opt .val, .foot, h1, h2, #search .ask, .form')].filter((n) => n.offsetParent && getComputedStyle(n).visibility !== 'hidden').filter((n) => { const b = n.getBoundingClientRect(); return b.width && (b.left < -1 || b.right > innerWidth + 1); }).map((n) => n.textContent.slice(0, 40)));
+    assert.deepEqual(await wide(), [], `${lang} ${viewport.width} home`);
+    const lap = await p.evaluate(() => { const a = document.querySelector('#top').getBoundingClientRect(), b = document.querySelector('#clock').getBoundingClientRect(); return a.right > b.left && a.bottom > b.top; });
+    assert.equal(lap, false, `${lang} ${viewport.width}: menu covers the clock`);
+    for (const act of ['settings', 'search']) { await p.click(`[data-act=${act}]`); await p.waitForTimeout(60); assert.deepEqual(await wide(), [], `${lang} ${viewport.width} ${act}`); await p.press('Escape'); }
+    await p.close();
+  }
+});
+
+test('Progress bar: drag, click and arrow keys jump inside the song', async () => {
+  const p = await shell();
+  await p.recv({ t: 'running', apps: [{ ...SONG, seek: true }] });
+  await p.click('#player .art');
+  await p.waitForTimeout(500);
+  const r = await p.evaluate(() => { const b = document.querySelector('#now .line div').getBoundingClientRect(); return { x: b.left, y: b.top + b.height / 2, w: b.width }; });
+  const done = () => p.evaluate(() => Number(document.querySelector('#now .line').style.getPropertyValue('--done')));
+  await p.mouse.move(r.x + r.w * 0.05, r.y);
+  await p.mouse.down();
+  await p.mouse.move(r.x + r.w * 0.5, r.y + 60, { steps: 4 });
+  assert.ok(Math.abs((await done()) - 0.5) < 0.01, 'the bar follows the pointer');
+  assert.equal(await p.textContent('#now .at'), '1:40');
+  assert.equal((await p.sent('seek')).length, 0, 'the song jumps only on release');
+  await p.mouse.up();
+  const s = (await p.sent('seek')).at(-1);
+  assert.equal(s.id, 'spotify');
+  assert.ok(Math.abs(s.pos - 100) < 1);
+  assert.equal(await p.evaluate(() => document.body.dataset.view), 'now', 'the view stays open');
+  await p.recv({ t: 'running', apps: [{ ...SONG, seek: true, pos: 12 }] });
+  assert.ok((await done()) > 0.49, 'an old report does not pull the bar back');
+  await p.mouse.click(r.x + r.w * 0.25, r.y);
+  assert.ok(Math.abs((await p.sent('seek')).at(-1).pos - 50) < 1);
+  await p.press('ArrowUp', 'ArrowRight');
+  assert.ok(Math.abs((await p.sent('seek')).at(-1).pos - 55) < 1.5);
+  await p.recv({ t: 'running', apps: [{ ...SONG, seek: false }] });
+  const n = (await p.sent('seek')).length;
+  await p.mouse.click(r.x + r.w * 0.8, r.y);
+  assert.equal((await p.sent('seek')).length, n, 'nothing happens where jumping is impossible');
+  assert.deepEqual(p.errors, []);
+});
+
+test('Page: jumps through the way the player offers', async () => {
+  const start = async (setup) => {
+    const p = await browser.newPage();
+    await p.addInitScript(() => { window.__post = []; window.chrome = window.chrome || {}; window.chrome.webview = { postMessage: (m) => window.__post.push(m) }; });
+    await p.addInitScript((await file('app/inject/media.js')).replace('/*PLAYER*/', ''));
+    await p.goto(pages.url + 'page.html');
+    await p.evaluate(setup);
+    const ok = await p.evaluate(() => window.__flimmer.seek(90));
+    const at = await p.evaluate(() => window.at);
+    await p.close();
+    return [ok, at];
+  };
+  // through the media session
+  assert.deepEqual(await start(() => { const go = (s) => { window.at = s; navigator.mediaSession.setPositionState({ duration: 200, position: s }); }; go(0); navigator.mediaSession.setActionHandler('seekto', (d) => go(d.seekTime)); }), [true, 90]);
+  // a handler that does nothing, then the bar of the page
+  const [ok, at] = await start(() => {
+    navigator.mediaSession.setPositionState({ duration: 200, position: 0 });
+    navigator.mediaSession.setActionHandler('seekto', () => {});
+    const box = document.createElement('div');
+    box.innerHTML = '<div data-testid="playback-progressbar"><div data-testid="progress-bar" style="width:400px;height:12px"></div></div>';
+    document.body.prepend(box);
+    let down = false;
+    const bar = box.querySelector('[data-testid=progress-bar]');
+    bar.addEventListener('mousedown', () => { down = true; });
+    document.addEventListener('mouseup', (e) => { if (!down) return; const r = bar.getBoundingClientRect(); window.at = Math.round((e.clientX - r.left) / r.width * 200); navigator.mediaSession.setPositionState({ duration: 200, position: window.at }); });
+  });
+  assert.equal(ok, true);
+  assert.ok(Math.abs(at - 90) <= 1, String(at));
 });
 
 test('Sounds are quiet, short and keep the same pitch while scrolling', async () => {

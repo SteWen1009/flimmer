@@ -17,6 +17,7 @@ import WebKit
     private(set) var barOpen = false
     private let testDir: String?
     private var timer: Timer?
+    var languageChanged: () -> Void = {}
 
     final class RootView: NSView {
         var resized: () -> Void = {}
@@ -108,6 +109,7 @@ import WebKit
         case "openMini": if let mini { show(mini) }
         case "slot": miniSlot = CGRect(x: m.num("x"), y: m.num("y"), width: m.num("w"), height: m.num("h")); placeMini()
         case "media": apps[m.str("id")]?.media(m.str("cmd"))
+        case "seek": apps[m.str("id")]?.seek(m.num("pos"))
         case "lyrics": apps[m.str("id")]?.run("window.__flimmerSpotify&&window.__flimmerSpotify.lyrics(\(m.bool("on")))")
         case "closeApp": closeApp(m.str("id"))
         case "quit": window.close()
@@ -125,7 +127,7 @@ import WebKit
 
     private func ready() {
         shell.send(["t": "init", "state": Settings.state ?? NSNull(), "env": [
-            "version": Updater.version, "screens": NSScreen.screens.count, "autostart": Settings.autostart,
+            "version": Updater.version, "langs": Lang.system, "screens": NSScreen.screens.count, "autostart": Settings.autostart,
             "installed": Installer.isInstalled, "updated": Installer.justUpdated && !started, "intro": testDir == nil && !started,
         ] as Obj])
         broadcast()
@@ -139,8 +141,9 @@ import WebKit
     }
 
     private func save(_ s: Obj) {
-        let arrows = Settings.arrows
+        let arrows = Settings.arrows, lang = Lang.current
         Settings.save(s)
+        if lang != Lang.current { apps.values.forEach { $0.applyLanguage() }; languageChanged() }
         if arrows != Settings.arrows { apps.values.forEach { $0.applyArrows() } }
     }
 
@@ -153,7 +156,7 @@ import WebKit
     }
 
     private func sendBar(_ open: Bool) {
-        bar.send(["t": "bar", "open": open || barOpen, "state": Settings.state ?? NSNull(), "current": current?.info.id ?? NSNull(),
+        bar.send(["t": "bar", "langs": Lang.system, "open": open || barOpen, "state": Settings.state ?? NSNull(), "current": current?.info.id ?? NSNull(),
                   "apps": order.compactMap { apps[$0] }.map(tile)])
     }
 
@@ -205,7 +208,7 @@ import WebKit
 
     /// Apple TV: purchased films exist only in Apple's app, which every Mac already has.
     private func openExternal(_ info: AppInfo) {
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.TV") else { return goHome(info.id, "ließ sich nicht starten.") }
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.TV") else { return goHome(info.id, "error.start") }
         stopMini()
         if Settings.pauseMusic { pauseMusic() }
         shell.send(["t": "home", "id": info.id, "silent": true])
@@ -315,7 +318,7 @@ import WebKit
     private func clearData() {
         order.forEach { closeApp($0) }
         WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) { [weak self] in
-            self?.goHome(nil, "Alle Anmeldungen sind gelöscht.")
+            self?.goHome(nil, "signedOut")
         }
     }
 
@@ -414,7 +417,7 @@ import WebKit
             Task {
                 await pause(0.13)
                 guard let i = switching, barReady else { return }
-                bar.send(["t": "switch", "index": i, "state": Settings.state ?? NSNull(), "apps": switchItems.map { id -> Obj in apps[id].map(tile) ?? ["id": ""] }])
+                bar.send(["t": "switch", "langs": Lang.system, "index": i, "state": Settings.state ?? NSNull(), "apps": switchItems.map { id -> Obj in apps[id].map(tile) ?? ["id": ""] }])
                 placeBar()
                 bar.box.isHidden = false
                 toFront(bar)
@@ -471,7 +474,9 @@ import WebKit
         case 115 where plain: if let v = current, !v.editing { home(); return true }; return false
         default: break
         }
-        guard mods == .command, let c = e.charactersIgnoringModifiers?.lowercased() else { return false }
+        guard mods == .command, var c = e.charactersIgnoringModifiers?.lowercased() else { return false }
+        // Layouts without Latin letters (Russian): go by the position of the key
+        if !(c.first?.isASCII ?? true) { c = [40: "k", 1: "s", 13: "w", 15: "r", 31: "o"][Int(e.keyCode)] ?? c }
         switch c {
         case "k": return once(e) { self.toggleBar() }
         case "s": return once(e) { self.home() }
@@ -528,7 +533,7 @@ import WebKit
 
     private func pickLogo(_ id: String) {
         let d = NSOpenPanel()
-        d.message = "Logo auswählen"
+        d.message = Lang.say("sys.pickLogo")
         d.allowedContentTypes = [.png, .svg, .webP, .jpeg, .ico]
         if d.runModal() == .OK, let f = d.url { Icons.setOwn(id, f); sendIcon(id) }
         shell.focus()

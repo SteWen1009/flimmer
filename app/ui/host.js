@@ -21,5 +21,5 @@ if (wv) wv.addEventListener('message', (e) => deliver(e.data));
 else window.__recv = deliver;
 
 // On the Mac the F keys belong to the system, so the usual commands apply there.
-const MAC_KEYS = { F1: '⌘ K', F2: '⌘ S', F3: '⌘ O', F4: '⌘ W', F5: '⌘ R', F11: '⌃ ⌘ F', 'Strg + Tab': '⌃ ⇥' };
+const MAC_KEYS = { F1: '⌘ K', F2: '⌘ S', F3: '⌘ O', F4: '⌘ W', F5: '⌘ R', F11: '⌃ ⌘ F' };
 export const keyName = (k) => (isMac && MAC_KEYS[k]) || k;

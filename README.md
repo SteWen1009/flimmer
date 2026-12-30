@@ -1,7 +1,10 @@
 <div align="center">
 
 <a href="README.md"><img src="docs/lang-en-on.svg" alt="English" height="30"></a>&nbsp;
-<a href="README.de.md"><img src="docs/lang-de-off.svg" alt="Deutsch" height="30"></a>
+<a href="README.de.md"><img src="docs/lang-de-off.svg" alt="Deutsch" height="30"></a>&nbsp;
+<a href="README.fr.md"><img src="docs/lang-fr-off.svg" alt="Français" height="30"></a>&nbsp;
+<a href="README.es.md"><img src="docs/lang-es-off.svg" alt="Español" height="30"></a>&nbsp;
+<a href="README.ru.md"><img src="docs/lang-ru-off.svg" alt="Русский" height="30"></a>
 
 <br>
 
@@ -11,7 +14,7 @@
 </picture>
 
 **Netflix, YouTube, Spotify, Twitch and about 60 more services in one app.**<br>
-Dark, simple and controlled like Apple TV or PlayStation.
+Dark, simple and controlled like Apple TV or PlayStation. In five languages.
 
 <a href="https://github.com/SteWen1009/flimmer/releases/latest/download/Flimmer.exe"><img src="docs/windows-en.svg" alt="Download for Windows" height="64"></a>&nbsp;&nbsp;
 <a href="https://github.com/SteWen1009/flimmer/releases/latest/download/Flimmer.dmg"><img src="docs/mac-en.svg" alt="Download for Mac" height="64"></a>
@@ -22,17 +25,21 @@ Dark, simple and controlled like Apple TV or PlayStation.
 
 </div>
 
+## Speaks your language
+
+<img src="docs/languages.jpg" width="820" alt="The big cover with lyrics in five languages">
+
+English, Deutsch, Français, Español and Русский. Flimmer starts in the language of your system. If it doesn't speak that one, it takes the next language on your system's list, otherwise English. You can switch any time in the settings, without a restart.
+
 ## Install
 
-Only once. After that Flimmer tells you when there is a new version: click **Update installieren** at the top, done.
-
-The app itself is in German for now.
+Only once. After that Flimmer tells you when there is a new version: click **Install update** at the top, done.
 
 **Windows**
 
 1. Download `Flimmer.exe` and start it.
 2. If Windows says it protected your PC: **More info**, then **Run anyway**.
-3. Answer **Ja** (yes) when it asks about installing.
+3. Answer **Yes** when it asks about installing.
 
 **Mac**
 
@@ -44,11 +51,11 @@ Both messages appear because Flimmer has no paid certificate.
 
 ## What it does
 
-<img src="docs/cover.jpg" width="820" alt="Big cover with lyrics next to it and the next song at the bottom right">
+<img src="docs/cover-en.jpg" width="820" alt="Big cover with lyrics next to it and the next song at the bottom right">
 
 - **Everything in one window:** every app runs right inside Flimmer, without tabs or an address bar.
 - **Mini player:** when you go back to the home screen, the video keeps playing in the corner.
-- **Big cover:** click the cover at the bottom left. On Spotify it comes with lyrics and the next song.
+- **Big cover:** click the cover at the bottom left. Drag the bar to jump inside the song. On Spotify it comes with lyrics and the next song.
 - **Search:** just start typing and pick where to search.
 - **Quick switch:** hold Ctrl + Tab and jump through the open apps.
 - **Purchased Apple TV films:** the Apple TV tile starts Apple's own app, no subscription needed.
@@ -75,6 +82,6 @@ With the mouse: move to the top edge inside an app, the buttons for going home a
 
 ---
 
-Want to help build it? [This is how Flimmer works](docs/DEVELOPMENT.md).
+Want to help build it or add your language? [This is how Flimmer works](docs/DEVELOPMENT.md).
 
 <sub>Flimmer does not belong to any of the services. Names and icons belong to their owners, the app loads the icons straight from each service. You need your own subscriptions and accounts as usual.</sub>

@@ -29,9 +29,7 @@ namespace Flimmer
         {
             var again = File.Exists(Exe);
             var r = MessageBox.Show(
-                (again ? "Flimmer ist auf diesem PC schon installiert. Mit dieser Version " + Updater.Version + " ersetzen?"
-                       : "Flimmer auf diesem PC installieren?") +
-                "\n\nJa: Flimmer kommt ins Startmenü und auf den Desktop. Updates gehen danach direkt in der App.\nNein: Flimmer jetzt nur starten, ohne etwas zu installieren.",
+                (again ? Lang.Say("sys.replace", "v", Updater.Version) : Lang.Say("sys.install")) + "\n\n" + Lang.Say("sys.installText"),
                 "Flimmer", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
             if (r == DialogResult.Cancel) return true;
             if (r == DialogResult.No) return false;
@@ -39,7 +37,7 @@ namespace Flimmer
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
                 Log.Write(e);
-                MessageBox.Show("Die Installation hat nicht geklappt. Falls Flimmer noch läuft, beende es und probier es nochmal.\n\n" + e.Message, "Flimmer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(Lang.Say("sys.installFailed") + "\n\n" + e.Message, "Flimmer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return true;
             }
             Process.Start(Exe, "--warte " + Process.GetCurrentProcess().Id);
@@ -81,13 +79,13 @@ namespace Flimmer
             dynamic link = shell.CreateShortcut(file);
             link.TargetPath = target;
             link.WorkingDirectory = Path.GetDirectoryName(target);
-            link.Description = "Alle Streaming-Apps an einem Ort";
+            link.Description = Lang.Say("sys.tagline");
             link.Save();
         }
 
         internal static void Uninstall(bool ask)
         {
-            if (ask && MessageBox.Show("Flimmer entfernen? Einstellungen und Anmeldungen in Flimmer werden mitgelöscht.",
+            if (ask && MessageBox.Show(Lang.Say("sys.uninstall"),
                     "Flimmer", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             Settings.Autostart = false;
             foreach (var f in new[] { StartMenu, Desktop }) if (File.Exists(f)) File.Delete(f);

@@ -80,7 +80,7 @@ namespace Flimmer
             catch (WebView2RuntimeNotFoundException)
             {
                 var r = MessageBox.Show(this,
-                    "Flimmer braucht die „WebView2 Runtime“ von Microsoft, und die fehlt auf diesem PC.\n\nDie Downloadseite jetzt öffnen? Danach Flimmer einfach nochmal starten.",
+                    Lang.Say("sys.webview"),
                     Program.AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Information);
                 if (r == DialogResult.Yes) Process.Start("https://go.microsoft.com/fwlink/p/?LinkId=2124703");
                 Close();
@@ -89,7 +89,7 @@ namespace Flimmer
             {
                 Log.Write(x);
                 if (testDir != null) { Environment.ExitCode = 2; Close(); return; }
-                MessageBox.Show(this, "Flimmer konnte nicht starten:\n" + x.Message + "\n\nMehr dazu steht in\n" + Log.FilePath, Program.AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, Lang.Say("sys.startFailed", "error", x.Message, "file", Log.FilePath), Program.AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 Close();
             }
         }
@@ -110,6 +110,7 @@ namespace Flimmer
                     PlaceMini();
                     break;
                 case "media": if (apps.TryGetValue(m.Str("id"), out var a)) a.Media(m.Str("cmd")); break;
+                case "seek": if (apps.TryGetValue(m.Str("id"), out var sk)) sk.SeekTo(m.Num("pos", 0)); break;
                 case "lyrics": if (apps.TryGetValue(m.Str("id"), out var l)) l.Lyrics(m.Bool("on")); break;
                 case "closeApp": CloseApp(m.Str("id")); break;
                 case "quit": Close(); break;
@@ -133,7 +134,7 @@ namespace Flimmer
                 state = Settings.State,
                 env = new
                 {
-                    version = Updater.Version, screens = Screen.AllScreens.Length, autostart = Settings.Autostart,
+                    version = Updater.Version, langs = Lang.System, screens = Screen.AllScreens.Length, autostart = Settings.Autostart,
                     installed = Installer.IsInstalled, updated = Installer.JustUpdated && !started, intro = testDir == null && !started,
                 },
             });
@@ -164,7 +165,9 @@ namespace Flimmer
         {
             if (state == null) return;
             var arrows = Settings.Arrows;
+            var lang = Lang.Current;
             Settings.Save(state);
+            if (lang != Lang.Current) foreach (var v in apps.Values) v.ApplyLanguage();
             if (arrows != Settings.Arrows) foreach (var v in apps.Values) Run(v.ApplyArrowsAsync());
         }
 
@@ -183,7 +186,7 @@ namespace Flimmer
         {
             bar.Send(new
             {
-                t = "bar", open = open || barOpen, state = Settings.State, current = current?.Info.Id,
+                t = "bar", open = open || barOpen, state = Settings.State, langs = Lang.System, current = current?.Info.Id,
                 apps = apps.Values.Select(v => new { id = v.Info.Id, playing = v.Playing, title = v.Title, artist = v.Artist, art = v.Art, icon = Icons.Stamp(v.Info.Id), own = Icons.IsOwn(v.Info.Id) }).ToArray(),
             });
         }
@@ -229,7 +232,7 @@ namespace Flimmer
             {
                 Log.Write(e);
                 CloseApp(info.Id, false);
-                Home(info.Id, "ließ sich nicht öffnen.");
+                Home(info.Id, "error.open");
             }
         }
 
@@ -248,7 +251,7 @@ namespace Flimmer
                     var found = ExternalApp.Find(info.Native);
                     if (found == null)
                     {
-                        Home(info.Id, "ist noch nicht installiert. Hol dir die Gratis-App im Microsoft Store und öffne die Kachel dann nochmal.");
+                        Home(info.Id, "error.notInstalled");
                         Process.Start("ms-windows-store://search/?query=Apple%20TV");
                         return;
                     }
@@ -267,7 +270,7 @@ namespace Flimmer
             catch (Exception e)
             {
                 Log.Write(e);
-                Home(info.Id, "ließ sich nicht starten. Probier es nochmal.");
+                Home(info.Id, "error.start");
             }
         }
 
@@ -443,7 +446,7 @@ namespace Flimmer
             {
                 foreach (var id in apps.Keys.ToArray()) CloseApp(id);
                 await shell.Core.Profile.ClearBrowsingDataAsync();
-                Home(null, "Alle Anmeldungen sind gelöscht.");
+                Home(null, "signedOut");
             }
             catch (Exception e) { Log.Write(e); }
         }
@@ -585,7 +588,7 @@ namespace Flimmer
             switchShown = true;
             bar.Send(new
             {
-                t = "switch", index = choice, state = Settings.State,
+                t = "switch", index = choice, state = Settings.State, langs = Lang.System,
                 apps = choices.Select(id => apps.TryGetValue(id, out var v)
                     ? new { id, playing = v.Playing, title = v.Title, artist = v.Artist, icon = Icons.Stamp(id), own = Icons.IsOwn(id) }
                     : new { id = "", playing = false, title = "", artist = "", icon = 0L, own = false }).ToArray(),
@@ -771,7 +774,7 @@ namespace Flimmer
 
         private void PickLogo(string id)
         {
-            using (var d = new OpenFileDialog { Title = "Logo auswählen", Filter = "Bilder|*.png;*.svg;*.webp;*.jpg;*.jpeg;*.ico" })
+            using (var d = new OpenFileDialog { Title = Lang.Say("sys.pickLogo"), Filter = Lang.Say("sys.pictures") + "|*.png;*.svg;*.webp;*.jpg;*.jpeg;*.ico" })
             {
                 if (d.ShowDialog(this) == DialogResult.OK) Try(() => { Icons.SetOwn(id, d.FileName); SendIcon(id); });
             }

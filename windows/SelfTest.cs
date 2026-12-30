@@ -209,6 +209,7 @@ namespace Flimmer
             Check("WebView2", true, Browser.Env.BrowserVersionString);
             var catalog = Json.Read("{\"a\":" + await Eval(form.Shell, "import('./catalog.js').then(m=>JSON.stringify(m.CATALOG))") + "}");
             var apps = ((object[])catalog["a"]).Cast<Dictionary<string, object>>().ToArray();
+            Check("Texts", Lang.Say("settings") != "settings" && Lang.Say("sys.install") != "sys.install", Lang.Current + ": " + Lang.Say("settings") + " | " + string.Join(", ", Lang.System));
             Check("App catalogue", apps.Length > 20, apps.Length);
 
             if (Environment.GetEnvironmentVariable("FLIMMER_PART") is string part && part != "")

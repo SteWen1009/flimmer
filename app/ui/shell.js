@@ -1,5 +1,6 @@
 import { CATALOG, CATEGORIES, DEFAULT_PINS, OWN_COLORS } from './catalog.js';
 import { send, onMessage, isMac, keyName } from './host.js';
+import { LANGUAGES, setLang, say, currentLang, systemLang, clock } from './say.js';
 import { play, configureSound, hush } from './sound.js';
 import { ARROWS, nearest, throttle } from './focus.js';
 import { startPad } from './pad.js';
@@ -20,7 +21,7 @@ const DEFAULTS = {
   opened: 0,               // how often something was opened (for the key hints)
   settings: {
     sound: true, volume: 60, youtubeView: 'web', appleTv: 'app', arrows: true, pauseMusic: true,
-    zoom: 100, fullscreen: true, mini: true, lyrics: true, intro: true,
+    zoom: 100, fullscreen: true, mini: true, lyrics: true, intro: true, lang: 'auto',
   },
 };
 let state = structuredClone(DEFAULTS);
@@ -63,7 +64,7 @@ const all = () => [...CATALOG, ...state.own.map((a) => ({ ...a, cat: 'own', own:
 const find = (id) => all().find((a) => a.id === id);
 const isRunning = (id) => running.some((r) => r.id === id);
 
-const MORE = { id: '+more', name: 'Alle Apps', light: '#aab4ae', deep: '#3a423e', ink: '#070908' };
+const MORE = { id: '+more', get name() { return say('apps'); }, light: '#aab4ae', deep: '#3a423e', ink: '#070908' };
 const rowApps = () => [...state.pinned.map(find), MORE];
 
 // Building blocks --------------------------------------------------------------
@@ -97,9 +98,10 @@ function tube(app) {
   return n;
 }
 
+const KEYS = { Enter: 'key.enter', Esc: 'key.esc', Space: 'key.space' };
 function keys(...pairs) {
   const f = document.createDocumentFragment();
-  for (const [k, v] of pairs) f.append(el('kbd', {}, keyName(k)), v);
+  for (const [k, v] of pairs) f.append(el('kbd', {}, KEYS[k] ? say(KEYS[k]) : keyName(k)), v);
   return f;
 }
 
@@ -169,15 +171,15 @@ function paintHome() {
 
   const app = current();
   const run = running.find((r) => r.id === app.id);
-  $('#note').replaceChildren(note || (run ? (run.playing ? 'Spielt gerade' : 'Noch offen') : ''));
+  $('#note').replaceChildren(note || (run ? say(run.playing ? 'playing' : 'stillOpen') : ''));
   if (run && !note) {
-    const x = el('button', { class: 'close', tabIndex: -1, on: { click: () => { goZone('row', index, true); key('F4', false); } } }, 'Schließen', el('kbd', {}, keyName('F4')));
+    const x = el('button', { class: 'close', tabIndex: -1, on: { click: () => { goZone('row', index, true); key('F4', false); } } }, say('close'), el('kbd', {}, keyName('F4')));
     $('#note').append(x);
   }
   $('#hints').className = 'keys';
   $('#hints').replaceChildren(zone !== 'row' ? '' : app === MORE
-    ? keys(['Enter', 'Öffnen'])
-    : keys(['Enter', run ? 'Weiter' : 'Öffnen'], ['F3', 'Optionen'], ['A–Z', 'Suchen'], ...spaceHint()));
+    ? keys(['Enter', say('open')])
+    : keys(['Enter', say(run ? 'resume' : 'open')], ['F3', say('options')], ['A–Z', say('find')], ...spaceHint()));
 
   if (view === 'home' && !sheet && !opening) {
     const t = zone === 'row' ? $$('#row .tube')[index]
@@ -194,7 +196,7 @@ const nowPlaying = () => {
   return music.find((r) => r.playing) || music[0] || null;
 };
 const isVideo = (now) => !!now && now.id === miniId;
-const spaceHint = () => { const now = nowPlaying(); return now ? [['Leertaste', now.playing ? 'Pause' : 'Weiter']] : []; };
+const spaceHint = () => { const now = nowPlaying(); return now ? [['Space', say(now.playing ? 'pause' : 'resume')]] : []; };
 const safeArt = (now) => (/^https:\/\/[^"\\)]+$/.test(now.art || '') ? now.art : '');
 
 function paintPlayer() {
@@ -210,7 +212,7 @@ function paintPlayer() {
   p.classList.toggle('playing', !!now.playing);
   const art = $('.art', p);
   art.style.backgroundImage = !video && safeArt(now) ? `url("${now.art}")` : '';
-  art.setAttribute('aria-label', video ? `${app.name} groß anzeigen` : 'Cover groß anzeigen');
+  art.setAttribute('aria-label', video ? say('showBig', { app: app.name }) : say('showCover'));
   putLogo(art, logos.get(app.id));
   const was = zone === 'player' && ctlButtons()[ctlIndex];
   for (const n of $$('.ctl button', p)) n.hidden = video && !now.seek && n.dataset.media !== 'toggle';
@@ -339,7 +341,7 @@ function openApp(app, from, go, fill) {
   if (!isRunning(app.id) || go) requestAnimationFrame(() => s.classList.add('wait'));
   clearTimeout(slowTimer);
   slowTimer = setTimeout(() => {
-    $('p', s).textContent = 'Lädt noch. Mit Esc kommst du zurück.';
+    $('p', s).textContent = say('loading', { key: say('key.esc') });
     s.classList.add('slow');
   }, 3500);
   send({ t: 'open', app: launchInfo(app, go, fill) });
@@ -360,7 +362,7 @@ function closeSplash(id) {
 
 function backHome(id, message, silent) {
   opening = null;
-  note = message ? (id && find(id) ? `${find(id).name} ${message}` : message) : null;
+  note = message ? say(message, { app: id && find(id) ? find(id).name : 'Flimmer' }) : null;
   if (view !== 'home') show('home', true);
   const i = rowApps().findIndex((a) => a.id === id);
   if (i >= 0) index = i;
@@ -421,7 +423,7 @@ function show(name, quiet) {
 }
 
 function buildApps(focusId) {
-  const parts = [el('h1', {}, 'Alle Apps')];
+  const parts = [el('h1', {}, say('apps'))];
   for (const c of CATEGORIES) {
     const list = all().filter((a) => a.cat === c.id);
     const grid = el('div', { class: 'grid' }, ...list.map((app) => {
@@ -434,16 +436,16 @@ function buildApps(focusId) {
       return n;
     }));
     if (c.id === 'own') {
-      const add = tube({ id: '+add', name: 'App hinzufügen', light: MORE.light, deep: MORE.deep, ink: MORE.ink });
+      const add = tube({ id: '+add', name: say('addApp'), light: MORE.light, deep: MORE.deep, ink: MORE.ink });
       add.dataset.f = 'tube';
       add.dataset.color = MORE.light;
       add.addEventListener('click', () => show('add'));
       grid.append(add);
     }
-    parts.push(el('h2', {}, c.name), grid);
+    parts.push(el('h2', {}, say(`cat.${c.id}`)), grid);
   }
   $('#apps').replaceChildren(el('div', { class: 'scroll' }, ...parts),
-    el('p', { class: 'foot keys' }, 'Hell geschrieben: liegt auf dem Startbildschirm', keys(['Esc', 'Zurück'])));
+    el('p', { class: 'foot keys' }, say('pinnedNote'), keys(['Esc', say('back')])));
   askIcons(all());
   if (focusId) pick($(`#apps [data-id="${CSS.escape(focusId)}"]`) || spots()[0], true);
 }
@@ -454,7 +456,7 @@ function option({ title, text, value, run, step }) {
     el('span', {}, el('b', {}, title), text ? el('small', {}, text) : null), val);
   const refresh = () => {
     const v = value ? value() : '';
-    val.textContent = v === true ? 'An' : v === false ? 'Aus' : v;
+    val.textContent = v === true ? say('on') : v === false ? say('off') : v;
     val.classList.toggle('yes', v === true);
   };
   refresh();
@@ -462,6 +464,16 @@ function option({ title, text, value, run, step }) {
   n._row = { step: step && ((d) => { step(d); refresh(); }) };
   n.addEventListener('click', () => { pick(n, true); run(); refresh(); });
   return n;
+}
+
+/** Switches the language at once, without a restart. */
+function applyLang() {
+  setLang(state.settings.lang);
+  showTime();
+  const at = spots().indexOf(spot), top = $('#settings .scroll').scrollTop;
+  buildSettings();
+  pick(spots()[at], true);
+  $('#settings .scroll').scrollTop = top;
 }
 
 let checking = false;
@@ -473,18 +485,19 @@ function buildSettings() {
     title, text, value: () => s[key],
     run: () => { s[key] = !s[key]; if (after) after(); play(s[key] ? 'on' : 'off'); save(); },
   });
-  const choice = (title, text, key, list) => {
+  const system = isMac ? 'Mac' : 'Windows';
+  const choice = (title, text, key, list, after) => {
     const step = (d) => {
       const i = list.findIndex(([v]) => v === s[key]);
       const j = i + d;
       if (j < 0 || j >= list.length) return play('edge');
-      s[key] = list[j][0]; play('move'); save();
+      s[key] = list[j][0]; play('move'); save(); if (after) after();
     };
     return option({
       title, text, step, value: () => (list.find(([v]) => v === s[key]) || list[0])[1],
       run: () => {
         const i = list.findIndex(([v]) => v === s[key]);
-        s[key] = list[(i + 1) % list.length][0]; play('on'); save();
+        s[key] = list[(i + 1) % list.length][0]; play('on'); save(); if (after) after();
       },
     });
   };
@@ -496,50 +509,52 @@ function buildSettings() {
   };
 
   const rows = [
-    el('h2', {}, 'Bedienung'),
-    toggle('Navigationstöne', '', 'sound', sound),
-    option({ title: 'Lautstärke der Töne', value: () => `${s.volume} %`, step: vol, run: () => vol(s.volume >= 100 ? -9 : 1) }),
-    toggle('Pfeiltasten in Apps', 'Netflix, Twitch und andere Webseiten mit den Pfeiltasten bedienen', 'arrows'),
-    el('h2', {}, 'Wiedergabe'),
-    choice('YouTube', 'Normale Webseite, oder die Fernseh-Ansicht wie auf der Konsole (nur fürs Breitbild)', 'youtubeView', [['web', 'Webseite'], ['tv', 'Fernseh-Ansicht']]),
-    choice('Apple TV', `${isMac ? 'Mac' : 'Windows'}-App von Apple: auch gekaufte und geliehene Filme. Webseite: nur mit Abo`, 'appleTv', [['app', isMac ? 'Mac-App' : 'Windows-App'], ['web', 'Webseite']]),
-    toggle('Mini-Player', 'Videos klein weiterlaufen lassen, wenn du zur Startseite gehst', 'mini'),
-    toggle('Musik pausieren, wenn ein Video läuft', '', 'pauseMusic'),
-    toggle('Songtext neben dem Cover', 'Nur bei Spotify. Im großen Cover auch mit T', 'lyrics'),
-    choice('Größe in Apps', 'Größer ist angenehmer, wenn du weiter weg sitzt', 'zoom', [[100, '100 %'], [110, '110 %'], [125, '125 %'], [150, '150 %']]),
-    el('h2', {}, 'Fenster'),
-    toggle('Im Vollbild starten', `Mit ${keyName('F11')} wechselst du jederzeit`, 'fullscreen'),
-    toggle('Startanimation', 'Jede Taste überspringt sie', 'intro'),
-    env.screens > 1 ? option({ title: 'Auf den anderen Bildschirm wechseln', run: () => { play('on'); send({ t: 'nextScreen' }); } }) : null,
+    choice(say('set.language'), say('set.languageText'), 'lang',
+      [['auto', `${say('set.auto')} (${LANGUAGES[systemLang()].name})`], ...Object.entries(LANGUAGES).map(([id, t]) => [id, t.name])], applyLang),
+    el('h2', {}, say('set.controls')),
+    toggle(say('set.sounds'), '', 'sound', sound),
+    option({ title: say('set.soundVolume'), value: () => `${s.volume} %`, step: vol, run: () => vol(s.volume >= 100 ? -9 : 1) }),
+    toggle(say('set.arrows'), say('set.arrowsText'), 'arrows'),
+    el('h2', {}, say('set.playback')),
+    choice('YouTube', say('set.youtubeText'), 'youtubeView', [['web', say('set.website')], ['tv', say('set.tvView')]]),
+    choice('Apple TV', say('set.appleTvText', { system }), 'appleTv', [['app', say('set.appleApp', { system })], ['web', say('set.website')]]),
+    toggle(say('set.mini'), say('set.miniText'), 'mini'),
+    toggle(say('set.pauseMusic'), '', 'pauseMusic'),
+    toggle(say('set.lyrics'), say('set.lyricsText'), 'lyrics'),
+    choice(say('set.zoom'), say('set.zoomText'), 'zoom', [[100, '100 %'], [110, '110 %'], [125, '125 %'], [150, '150 %']]),
+    el('h2', {}, say('set.window')),
+    toggle(say('set.fullscreen'), say('set.fullscreenText', { key: keyName('F11') }), 'fullscreen'),
+    toggle(say('set.intro'), say('set.introText'), 'intro'),
+    env.screens > 1 ? option({ title: say('set.nextScreen'), run: () => { play('on'); send({ t: 'nextScreen' }); } }) : null,
     option({
-      title: isMac ? 'Beim Anmelden starten' : 'Mit Windows starten', value: () => env.autostart,
+      title: say(isMac ? 'set.autostartMac' : 'set.autostartWin'), value: () => env.autostart,
       run: () => { env.autostart = !env.autostart; play(env.autostart ? 'on' : 'off'); send({ t: 'autostart', on: env.autostart }); },
     }),
     isMac ? null : option({
-      title: 'Verknüpfung am Desktop anlegen', value: () => (env.shortcut ? 'Angelegt' : ''),
+      title: say('set.shortcut'), value: () => (env.shortcut ? say('set.created') : ''),
       run: () => { env.shortcut = true; play('on'); send({ t: 'shortcut' }); },
     }),
-    el('h2', {}, 'Version'),
+    el('h2', {}, say('set.version')),
     updateRow = option({
-      title: 'Nach Updates suchen', text: `Installiert ist Version ${env.version}`,
-      value: () => (checking ? 'Suche läuft' : !update ? '' : update.state === 'new' ? `Version ${update.version} ist da` : update.state === 'offline' ? 'Keine Verbindung' : 'Alles aktuell'),
+      title: say('set.check'), text: say('set.installed', { v: env.version }),
+      value: () => (checking ? say('set.checking') : !update ? '' : update.state === 'new' ? say('set.available', { v: update.version }) : say(update.state === 'offline' ? 'set.offline' : 'set.upToDate')),
       run: () => {
         if (update && update.state === 'new') return askUpdate();
         checking = true; play('on'); send({ t: 'checkUpdate' });
       },
     }),
-    el('h2', {}, 'Konten'),
-    option({ title: 'Überall abmelden', text: 'Löscht alle Anmeldungen und Cookies in Flimmer', run: askLogout }),
+    el('h2', {}, say('set.accounts')),
+    option({ title: say('set.signOut'), text: say('set.signOutText'), run: askLogout }),
   ].filter(Boolean);
   $('#settings').replaceChildren(
-    el('div', { class: 'scroll' }, el('div', { class: 'set' }, el('h1', {}, 'Einstellungen'), ...rows)),
-    el('p', { class: 'foot keys' }, el('img', { class: 'brand', src: 'brand/mark.png', alt: '' }), `Flimmer ${env.version}`, keys(['← →', 'Ändern'], ['Esc', 'Zurück'])));
+    el('div', { class: 'scroll' }, el('div', { class: 'set' }, el('h1', {}, say('settings')), ...rows)),
+    el('p', { class: 'foot keys' }, el('img', { class: 'brand', src: 'brand/mark.png', alt: '' }), `Flimmer ${env.version}`, keys(['← →', say('change')], ['Esc', say('back')])));
 }
 
 function askLogout() {
-  openSheet('Überall abmelden?', 'Du musst dich danach in jeder App neu anmelden.', [
-    ['Abbrechen', closeSheet],
-    ['Überall abmelden', () => { closeSheet(true); play('off'); send({ t: 'clearData' }); }],
+  openSheet(say('signOut.title'), say('signOut.text'), [
+    [say('cancel'), closeSheet],
+    [say('set.signOut'), () => { closeSheet(true); play('off'); send({ t: 'clearData' }); }],
   ]);
 }
 
@@ -547,27 +562,27 @@ function askLogout() {
 
 function askUpdate() {
   if (!update || update.state !== 'new') return;
-  // The release text is English, a hidden comment holds the German version
-  const german = /<!--\s*de\b([\s\S]*?)-->/.exec(update.notes || '');
-  const notes = (german ? german[1] : update.notes || '').split('\n').map((l) => l.replace(/^[\s#*-]+/, '').replace(/[*`_]/g, '').trim()).filter(Boolean).slice(0, 6).join('\n');
-  openSheet(`Version ${update.version}`, notes, [
-    ['Jetzt aktualisieren', () => {
+  // The release text is English, hidden comments hold the other languages
+  const all = update.notes || '', mine = new RegExp(`<!--\\s*${currentLang()}\\b([\\s\\S]*?)-->`).exec(all);
+  const notes = (mine ? mine[1] : all.replace(/<!--[\s\S]*?-->/g, '')).split('\n').map((l) => l.replace(/^[\s#*-]+/, '').replace(/[*`_]/g, '').trim()).filter(Boolean).slice(0, 6).join('\n');
+  openSheet(say('version', { v: update.version }), notes, [
+    [say('update.now'), () => {
       $$('#sheet .opt').forEach((n) => { n.hidden = true; });
-      $('#sheet p').textContent = 'Wird geladen. Flimmer startet danach von selbst neu.';
+      $('#sheet p').textContent = say('update.loading');
       sheet.locked = true;
       play('on');
       send({ t: 'installUpdate' });
     }],
-    ['Später', closeSheet],
+    [say('update.later'), closeSheet],
   ]);
 }
 
 function updateProgress(percent) {
   if (!sheet || !sheet.locked) return;
-  if (percent >= 0) { $('#sheet p').textContent = percent < 100 ? `${percent} % geladen` : 'Fertig, Flimmer startet neu.'; return; }
+  if (percent >= 0) { $('#sheet p').textContent = percent < 100 ? say('update.percent', { n: percent }) : say('update.done'); return; }
   sheet.locked = false;
   closeSheet(true);
-  note = 'Das Update hat nicht geklappt. Prüf deine Internetverbindung und probier es nochmal.';
+  note = say('update.failed');
   play('edge');
   if (view === 'home') paintHome();
 }
@@ -575,10 +590,10 @@ function updateProgress(percent) {
 function buildAdd() {
   let color = 0;
   const err = el('p', { class: 'error', role: 'alert' });
-  const name = el('input', { type: 'text', maxLength: 24, spellcheck: false, placeholder: 'z. B. Jellyfin', 'data-f': 'input' });
-  const url = el('input', { type: 'text', maxLength: 500, spellcheck: false, placeholder: 'z. B. jellyfin.org', 'data-f': 'input' });
+  const name = el('input', { type: 'text', maxLength: 24, spellcheck: false, placeholder: say('add.nameExample'), 'data-f': 'input' });
+  const url = el('input', { type: 'text', maxLength: 500, spellcheck: false, placeholder: say('add.addressExample'), 'data-f': 'input' });
   const sw = OWN_COLORS.map((c, i) => {
-    const n = el('button', { class: 'tube', tabIndex: -1, 'data-f': 'swatch', role: 'radio', 'aria-label': c.name, 'aria-checked': String(i === 0) });
+    const n = el('button', { class: 'tube', tabIndex: -1, 'data-f': 'swatch', role: 'radio', 'aria-label': say(`color.${c.id}`), 'aria-checked': String(i === 0) });
     paint(n, c);
     n.addEventListener('click', () => {
       color = i; pick(n, true); play('on'); light(c.light);
@@ -594,8 +609,8 @@ function buildAdd() {
       u = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
       if (!/^https?:$/.test(u.protocol) || !/\.|^localhost$|^\[/.test(u.hostname)) u = null;
     } catch { u = null; }
-    if (!title) { err.textContent = 'Gib der App einen Namen.'; play('edge'); return pick(name, true); }
-    if (!u) { err.textContent = 'Diese Adresse passt nicht. Sie sollte so aussehen: beispiel.at'; play('edge'); return pick(url, true); }
+    if (!title) { err.textContent = say('add.noName'); play('edge'); return pick(name, true); }
+    if (!u) { err.textContent = say('add.badAddress'); play('edge'); return pick(url, true); }
     const c = OWN_COLORS[color];
     const app = { id: `own-${Date.now().toString(36)}`, name: title, url: u.href, light: c.light, deep: c.deep, ink: c.ink };
     state.own.push(app);
@@ -608,12 +623,12 @@ function buildAdd() {
     show('home', true);
   };
   for (const i of [name, url]) i.addEventListener('pointerdown', () => pick(i, true));
-  const btn = el('button', { class: 'btn', tabIndex: -1, 'data-f': 'btn', on: { click: submit } }, 'App hinzufügen');
-  $('#add').replaceChildren(el('div', { class: 'scroll' }, el('h1', {}, 'App hinzufügen'),
+  const btn = el('button', { class: 'btn', tabIndex: -1, 'data-f': 'btn', on: { click: submit } }, say('addApp'));
+  $('#add').replaceChildren(el('div', { class: 'scroll' }, el('h1', {}, say('addApp')),
     el('div', { class: 'form' },
-      el('label', {}, 'Name', name), el('label', {}, 'Internetadresse', url),
-      el('div', { class: 'swatches', role: 'radiogroup', 'aria-label': 'Farbe' }, ...sw), err, btn)),
-  el('p', { class: 'foot keys' }, keys(['Esc', 'Zurück'])));
+      el('label', {}, say('add.name'), name), el('label', {}, say('add.address'), url),
+      el('div', { class: 'swatches', role: 'radiogroup', 'aria-label': say('add.color') }, ...sw), err, btn)),
+  el('p', { class: 'foot keys' }, keys(['Esc', say('back')])));
 }
 
 // Search ---------------------------------------------------------------------------
@@ -630,10 +645,10 @@ function startSearch(text) {
 }
 
 function buildSearch() {
-  const f = el('input', { type: 'text', maxLength: 120, spellcheck: false, autocomplete: 'off', placeholder: 'Film, Serie, Lied oder App', 'aria-label': 'Suchen' });
+  const f = el('input', { type: 'text', maxLength: 120, spellcheck: false, autocomplete: 'off', placeholder: say('search.placeholder'), 'aria-label': say('find') });
   f.addEventListener('input', results);
   $('#search').replaceChildren(el('div', { class: 'ask' }, f), el('div', { class: 'scroll' }),
-    el('p', { class: 'foot keys' }, keys(['← →', 'Dienst wählen'], ['Enter', 'Suchen'], ['Esc', 'Zurück'])));
+    el('p', { class: 'foot keys' }, keys(['← →', say('search.pick')], ['Enter', say('find')], ['Esc', say('back')])));
   askIcons(all().filter((a) => a.search));
   results();
 }
@@ -644,7 +659,7 @@ function results() {
   spot = null;
   box.scrollTop = 0;
   if (!q) {
-    box.replaceChildren(el('p', { class: 'empty' }, 'Tipp einfach los und such dir aus, wo gesucht wird.'));
+    box.replaceChildren(el('p', { class: 'empty' }, say('search.empty')));
     return light(MORE.light);
   }
   const tile = (app, run) => {
@@ -664,7 +679,7 @@ function results() {
     state.searchIn = a.id;
     openApp(a, n, a.search.replace('{q}', encodeURIComponent(q)), a.search.includes('{q}') ? '' : q);
   })));
-  box.replaceChildren(...(hits.length ? [el('h2', {}, 'Apps'), apps] : []), el('h2', {}, `„${q}“ suchen in`), services);
+  box.replaceChildren(...(hits.length ? [el('h2', {}, say('search.apps')), apps] : []), el('h2', {}, say('search.in', { q })), services);
   const named = hits.length && q.length > 1 && plain(hits[0].name).startsWith(p);
   pick(named ? apps.firstChild : services.firstChild, true);
 }
@@ -694,6 +709,7 @@ function unmark(ms) {
 
 function placeNowLight() {
   const r = $('#now .cover').getBoundingClientRect();
+  $('#now').style.setProperty('--clock', `${$('#now time').offsetWidth}px`);
   for (const l of $$('.light')) { l.style.setProperty('--lx', `${r.left + r.width / 2}px`); l.style.setProperty('--ly', `${r.top + r.height / 2}px`); }
 }
 
@@ -715,7 +731,7 @@ function paintNow() {
   $('h1', box).textContent = now.title;
   $('h1', box).classList.toggle('long', now.title.length > 34);
   $('.who', box).textContent = now.artist || app.name;
-  $('.btn', box).textContent = `${app.name} öffnen`;
+  $('.btn', box).textContent = say('openApp', { app: app.name });
   box.classList.toggle('playing', !!now.playing);
   paintWords();
   paintNext();
@@ -738,9 +754,57 @@ function paintNow() {
 function paintLine() {
   const now = nowPlaying(), line = $('#now .line');
   if (!now) return;
-  const pos = now.pos + (now.playing ? (performance.now() - seenAt) / 1000 : 0);
+  const pos = dragging !== null ? dragging : now.pos + (now.playing ? (performance.now() - seenAt) / 1000 : 0);
   line.classList.toggle('off', !(now.dur > 0));
+  line.classList.toggle('fixed', !now.seek);
   line.style.setProperty('--done', now.dur > 0 ? Math.min(1, pos / now.dur).toFixed(4) : 0);
+  $('.at', line).textContent = minutes(Math.min(pos, now.dur || 0));
+  $('.of', line).textContent = minutes(now.dur || 0);
+  line.setAttribute('aria-valuemax', Math.round(now.dur || 0));
+  line.setAttribute('aria-valuenow', Math.round(pos));
+}
+
+const minutes = (s) => { const n = Math.max(0, Math.floor(s)), h = Math.floor(n / 3600), m = Math.floor(n / 60) % 60; return `${h ? `${h}:${String(m).padStart(2, '0')}` : m}:${String(n % 60).padStart(2, '0')}`; };
+
+// Drag or click the bar: while dragging only the bar moves, the song jumps on release.
+let dragging = null;
+let jumpedAt = 0, jumpedTo = 0;
+function seekTo(pos) {
+  const now = nowPlaying();
+  if (!now || !now.seek || !(now.dur > 0)) return play('edge');
+  const to = Math.max(0, Math.min(now.dur - 1, pos));
+  now.pos = to;
+  seenAt = jumpedAt = performance.now();
+  jumpedTo = to;
+  send({ t: 'seek', id: now.id, pos: Math.round(to * 10) / 10 });
+  paintLine();
+  lineAt = -2;
+  paintLyrics();
+  return undefined;
+}
+{
+  const line = $('#now .line');
+  const where = (e) => { const r = $('i', line).parentNode.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * nowPlaying().dur; };
+  line.addEventListener('pointerdown', (e) => {
+    const now = nowPlaying();
+    if (e.button || !now || !now.seek || !(now.dur > 0)) return;
+    line.setPointerCapture(e.pointerId);
+    dragging = where(e);
+    line.classList.add('drag');
+    paintLine();
+  });
+  line.addEventListener('pointermove', (e) => { if (dragging !== null && nowPlaying()) { dragging = where(e); wakeNow(); paintLine(); } });
+  const drop = (go) => () => {
+    if (dragging === null) return;
+    const to = dragging;
+    dragging = null;
+    line.classList.remove('drag');
+    if (go) { play('on'); seekTo(to); } else paintLine();
+  };
+  line.addEventListener('pointerup', drop(true));
+  line.addEventListener('pointercancel', drop(false));
+  // Arrow keys: up to the bar, then left and right move by five seconds
+  line._row = { step: (d) => { const now = nowPlaying(); if (!now || !now.seek) return play('edge'); play('move'); return seekTo(now.pos + (now.playing ? (performance.now() - seenAt) / 1000 : 0) + d * 5); } };
 }
 setInterval(() => { if (view === 'now') paintLine(); }, 500);
 
@@ -784,20 +848,20 @@ function options(app) {
     closeSheet(true); play('on'); refresh();
   };
   openSheet(app.name, app.own ? new URL(app.url).hostname : '', [
-    ['Öffnen', () => {
+    [say('open'), () => {
       const node = onHome ? $$('#row .tube')[index] : $(`#apps [data-id="${CSS.escape(app.id)}"]`);
       closeSheet(true);
       openApp(app, node);
     }],
-    isRunning(app.id) && ['App schließen', () => { closeSheet(true); play('off'); send({ t: 'closeApp', id: app.id }); }],
-    i > 0 && ['Weiter nach vorne', () => swap(-1)],
-    i >= 0 && i < state.pinned.length - 1 && ['Weiter nach hinten', () => swap(1)],
+    isRunning(app.id) && [say('opt.close'), () => { closeSheet(true); play('off'); send({ t: 'closeApp', id: app.id }); }],
+    i > 0 && [say('opt.forward'), () => swap(-1)],
+    i >= 0 && i < state.pinned.length - 1 && [say('opt.backward'), () => swap(1)],
     i >= 0
-      ? ['Vom Startbildschirm nehmen', () => { state.pinned.splice(i, 1); closeSheet(true); play('off'); refresh(); }]
-      : ['Auf den Startbildschirm legen', () => { state.pinned.push(app.id); closeSheet(true); play('on'); refresh(); }],
-    ['Logo ändern', () => { closeSheet(true); send({ t: 'pickLogo', id: app.id }); }],
-    ownLogo.has(app.id) && ['Originallogo verwenden', () => { closeSheet(true); play('off'); send({ t: 'resetLogo', id: app.id }); }],
-    app.own && ['Löschen', () => {
+      ? [say('opt.unpin'), () => { state.pinned.splice(i, 1); closeSheet(true); play('off'); refresh(); }]
+      : [say('opt.pin'), () => { state.pinned.push(app.id); closeSheet(true); play('on'); refresh(); }],
+    [say('opt.logo'), () => { closeSheet(true); send({ t: 'pickLogo', id: app.id }); }],
+    ownLogo.has(app.id) && [say('opt.resetLogo'), () => { closeSheet(true); play('off'); send({ t: 'resetLogo', id: app.id }); }],
+    app.own && [say('opt.delete'), () => {
       state.own = state.own.filter((a) => a.id !== app.id);
       state.pinned = state.pinned.filter((p) => p !== app.id);
       send({ t: 'closeApp', id: app.id });
@@ -848,7 +912,7 @@ function paintWords() {
   const mine = !!now && now.id === TEXTED, on = mine && state.settings.lyrics && hasWords(now);
   // No lyrics for this song means there is nothing to switch
   b.hidden = !mine || (state.settings.lyrics && !on);
-  b.title = b.ariaLabel = `Songtext ${state.settings.lyrics ? 'ausblenden' : 'einblenden'} (T)`;
+  b.title = b.ariaLabel = say(state.settings.lyrics ? 'lyrics.hide' : 'lyrics.show');
   const key = on ? words : null;
   if (key === wordsShown && textOn === on) return paintLyrics();
   const switching = textOn !== on;
@@ -859,7 +923,7 @@ function paintWords() {
     box.classList.toggle('text', on);
     box.classList.toggle('free', on && !words.synced);
     if (on) {
-      $('#lyrics div').replaceChildren(...words.lines.map(([, t]) => el('p', {}, t || '♪')), ...(words.by ? [el('small', {}, `Songtext von ${words.by}`)] : []));
+      $('#lyrics div').replaceChildren(...words.lines.map(([, t]) => el('p', {}, t || '♪')), ...(words.by ? [el('small', {}, say('lyrics.by', { by: words.by }))] : []));
       $('#lyrics').scrollTop = 0;
     }
     lineAt = -2;
@@ -1011,7 +1075,7 @@ addEventListener('keydown', (e) => {
     if (k === ' ') k = 'Space';
     if (k === 'Backspace') k = 'Back';
     if (k === 'F3' || k === 'ContextMenu') k = 'Options';
-    if (view === 'now' && !sheet && !opening && (k === 't' || k === 'T')) k = 'Words';
+    if (view === 'now' && !sheet && !opening && (k === 't' || k === 'T' || (e.code === 'KeyT' && !/^[a-z]$/i.test(k)))) k = 'Words';
     // Just start typing: every letter starts the search
     if (k.length === 1 && /[\p{L}\p{N}]/u.test(k) && !sheet && !opening && ['home', 'apps', 'now', 'search'].includes(view)) {
       e.preventDefault();
@@ -1036,7 +1100,7 @@ $$('#now button[data-media]').forEach((n) => {
 });
 // A click on the cover or beside it closes the view. The gaps between the buttons don't count,
 // otherwise a near miss would close everything.
-$('#now').addEventListener('click', (e) => { if (!e.target.closest('button, .ctl, #next')) goBack(); });
+$('#now').addEventListener('click', (e) => { if (!e.target.closest('button, .ctl, .line, #next')) goBack(); });
 $('#words').tabIndex = $('#next button').tabIndex = -1;
 $('#words').addEventListener('click', () => toggleWords());
 $('#scrim').addEventListener('click', () => closeSheet());
@@ -1068,8 +1132,9 @@ startPad((k, repeat) => {
 
 // Clock and grain --------------------------------------------------------------
 
+const showTime = () => { $('#clock').textContent = $('#now time').textContent = clock(new Date()); };
 function tick() {
-  $('#clock').textContent = $('#now time').textContent = new Intl.DateTimeFormat('de-AT', { hour: '2-digit', minute: '2-digit' }).format(new Date());
+  showTime();
   setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
 }
 tick();
@@ -1093,9 +1158,11 @@ onMessage((m) => {
   if (m.t === 'init') {
     env = { ...env, ...m.env };
     load(m.state);
+    setLang(state.settings.lang, env.langs);
+    showTime();
     configureSound(state.settings.sound, state.settings.volume);
     index = Math.max(0, rowApps().findIndex((a) => a.id === state.last));
-    if (env.updated) note = `Flimmer ist jetzt auf Version ${env.version}`;
+    if (env.updated) note = say('updated', { v: env.version });
     buildRow(); paintPlayer(); paintHome();
     askIcons(state.pinned.map(find));
     if (env.intro && state.settings.intro) intro();
@@ -1104,6 +1171,9 @@ onMessage((m) => {
     running = m.apps || [];
     miniId = m.mini || null;
     seenAt = performance.now();
+    // Right after a jump the page may still report the old position, don't let the bar twitch back
+    const now = nowPlaying(), since = (seenAt - jumpedAt) / 1000;
+    if (now && jumpedAt && since < 2.5 && Math.abs(now.pos - jumpedTo) > 4) now.pos = jumpedTo + (now.playing ? since : 0);
     for (const n of $$('.tube[data-id]')) n.classList.toggle('runs', isRunning(n.dataset.id));
     paintPlayer();
     if (view === 'home') paintHome();
@@ -1137,6 +1207,8 @@ onMessage((m) => {
   if (m.t === 'pad') key(m.key, false);
 });
 
+setLang('auto');
+showTime();
 buildRow();
 paintHome();
 send({ t: 'ready' });

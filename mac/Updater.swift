@@ -118,10 +118,10 @@ enum Installer {
     @MainActor static func offer() -> Bool {
         if isInstalled { return false }
         let a = NSAlert()
-        a.messageText = "Flimmer in den Programme-Ordner legen?"
-        a.informativeText = "Danach findest du es im Launchpad, und Updates gehen direkt in der App."
-        a.addButton(withTitle: "In Programme legen")
-        a.addButton(withTitle: "Nur starten")
+        a.messageText = Lang.say("mac.move")
+        a.informativeText = Lang.say("mac.moveText")
+        a.addButton(withTitle: Lang.say("mac.moveYes"))
+        a.addButton(withTitle: Lang.say("mac.moveNo"))
         NSApp.activate(ignoringOtherApps: true)
         if a.runModal() != .alertFirstButtonReturn { return false }
         do {
@@ -140,8 +140,8 @@ enum Installer {
         } catch {
             Log.write("Installation: \(error)")
             let e = NSAlert()
-            e.messageText = "Das hat nicht geklappt"
-            e.informativeText = "Zieh Flimmer im Finder von Hand in den Ordner Programme und öffne es dort."
+            e.messageText = Lang.say("mac.moveFailed")
+            e.informativeText = Lang.say("mac.moveFailedText")
             e.runModal()
             return false
         }
