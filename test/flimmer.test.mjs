@@ -235,9 +235,55 @@ test('Großes Cover: öffnet per Klick, zeigt Titel und Farbe, Esc führt zurüc
   assert.equal(await p.textContent('#now h1'), 'Zweites Lied');
   await p.press('Escape');
   assert.equal(await p.evaluate(() => document.body.dataset.view), 'home');
-  await p.press('Enter');
+  // Mit der Tastatur geöffnet, steht man nach Esc wieder auf dem Cover
+  await p.press('ArrowDown', 'ArrowLeft', 'ArrowLeft', 'Enter', 'Escape', 'Enter');
+  assert.equal(await p.evaluate(() => document.body.dataset.view), 'now');
   await p.recv({ t: 'running', apps: [] });
   assert.equal(await p.evaluate(() => document.body.dataset.view), 'home');
+  assert.deepEqual(p.errors, []);
+});
+
+test('Großes Cover: Knöpfe bleiben nicht markiert, Klick daneben schließt', async () => {
+  const p = await shell();
+  const view = () => p.evaluate(() => document.body.dataset.view);
+  const lit = () => p.evaluate(() => [...document.querySelectorAll('#now button')].filter((n) => getComputedStyle(n).backgroundColor === 'rgb(240, 243, 238)').map((n) => n.dataset.media));
+  await p.recv({ t: 'running', apps: [{ id: 'spotify', playing: true, title: 'Lied', artist: 'Band', dur: 200, pos: 100 }] });
+
+  // Unten links am Startbildschirm: Mausklick wirkt, markiert aber nichts
+  await p.click('#player [data-media=next]');
+  assert.equal(await p.locator('#player .f').count(), 0);
+  assert.equal(await p.lit(), 'Netflix');
+
+  await p.click('#player .art');
+  await p.waitForTimeout(400);
+  assert.deepEqual(await lit(), []);
+  await p.click('#now [data-media=next]');
+  await p.mouse.move(5, 5);
+  await p.waitForTimeout(300);
+  assert.equal(await view(), 'now');
+  assert.deepEqual(await lit(), []);
+
+  // Pfeiltasten markieren, nach Enter verblasst es, und Enter wirkt weiter auf denselben Knopf
+  await p.press('ArrowLeft', 'ArrowRight');
+  await p.waitForTimeout(300);
+  assert.deepEqual(await lit(), ['next']);
+  await p.press('Enter');
+  await p.waitForTimeout(1100);
+  assert.deepEqual(await lit(), []);
+  await p.press('Enter');
+  assert.deepEqual((await p.sent('media')).map((m) => m.cmd), Array(4).fill('nexttrack'));
+
+  // Knapp zwischen zwei Knöpfe schließt nicht, Cover und freie Fläche schon
+  const a = await p.locator('#now [data-media=toggle]').boundingBox();
+  await p.mouse.click(a.x + a.width + 2, a.y + a.height / 2);
+  assert.equal(await view(), 'now');
+  for (const spot of ['#now .cover', '#now h1', null]) {
+    if (await view() === 'home') { await p.click('#player .art'); await p.waitForTimeout(150); }
+    if (spot) await p.click(spot); else await p.mouse.click(800, 860);
+    assert.equal(await view(), 'home', String(spot));
+    assert.equal(await p.locator('#player .f').count(), 0);
+  }
+  assert.equal(await p.lit(), 'Netflix');
   assert.deepEqual(p.errors, []);
 });
 

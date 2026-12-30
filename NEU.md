@@ -1,6 +1,2 @@
-- Mini-Player: Videos laufen unten links weiter, wenn du mit F2 zur Startseite gehst
-- Suche: am Startbildschirm einfach lostippen und den Dienst wählen
-- Großes Cover: Klick unten links auf die Musik
-- Leertaste pausiert und spielt weiter
-- Optionen liegen jetzt auf F3 statt M
-- Leiste am oberen Rand lässt sich auch im Vollbild anklicken
+- Großes Cover: Klick aufs Cover oder daneben schließt es wieder
+- Knöpfe bleiben nach dem Drücken nicht mehr markiert

@@ -287,6 +287,14 @@ body[data-view='now'] #now { visibility: visible; opacity: 1; transition-delay: 
 #now .ctl button.f svg { fill: #000; }
 #now .btn { background: #ffffff1f; font-size: calc(var(--u) * 1.15); }
 #now .btn.f { background: var(--text); }
+#now .ctl button, #now .btn { transition: background .2s linear, color .2s linear; }
+#now .ctl svg { transition: fill .2s linear; }
+#now:not(.marked) .ctl button.f { background: none; }
+#now:not(.marked) .ctl button.f svg { fill: #fff; }
+#now:not(.marked) .btn.f { background: #ffffff1f; color: var(--text); }
+#now:not(.marked) .ctl button:hover { background: #ffffff1f; }
+#now:not(.marked) .btn:hover { background: #ffffff33; }
+#now:not(.marked) .ctl button:active, #now:not(.marked) .btn:active { background: #ffffff4d; }
 #now .row, #now .line { transition: opacity .6s linear; }
 #now.still .row { opacity: 0; }
 #now.still .line { opacity: .45; }

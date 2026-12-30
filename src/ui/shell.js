@@ -679,6 +679,15 @@ function wakeNow() {
   stillTimer = setTimeout(() => $('#now').classList.add('still'), 4500);
 }
 
+// Die Markierung zeigt sich nur, solange man mit den Pfeilen auswählt.
+let markTimer = 0;
+function mark() { clearTimeout(markTimer); $('#now').classList.add('marked'); }
+function unmark(ms) {
+  clearTimeout(markTimer);
+  if (!ms) return $('#now').classList.remove('marked');
+  markTimer = setTimeout(() => $('#now').classList.remove('marked'), ms);
+}
+
 function placeNowLight() {
   const r = $('#now .cover').getBoundingClientRect();
   for (const l of $$('.light')) { l.style.setProperty('--lx', `${r.left + r.width / 2}px`); l.style.setProperty('--ly', `${r.top + r.height / 2}px`); }
@@ -686,6 +695,7 @@ function placeNowLight() {
 
 function buildNow() {
   coverUrl = null;
+  unmark(0);
   for (const i of $$('#now .cover img')) { i.classList.remove('on'); i.hidden = true; }
   paintNow();
   placeNowLight();
@@ -794,7 +804,6 @@ function goBack() {
   if (opening) { const id = opening; send({ t: 'cancelOpen' }); return backHome(id); }
   if (sheet) return closeSheet();
   if (view === 'add') return show('apps');
-  if (view === 'now') { zone = 'player'; ctlIndex = 0; return show('home'); }
   if (view !== 'home') return show('home');
   if (zone !== 'row') return goZone('row', index);
   play('edge');
@@ -808,6 +817,7 @@ function key(k, repeat) {
   if (k === 'Space') { if (!repeat) togglePlay(); return true; }
   if (ARROWS[k]) {
     if (!pace(repeat)) return true;
+    if (view === 'now') mark();
     if (sheet || view !== 'home') moveSpot(ARROWS[k]); else moveHome(ARROWS[k]);
     return true;
   }
@@ -815,6 +825,7 @@ function key(k, repeat) {
     if (repeat) return true;
     if (sheet || view !== 'home') {
       if (spot && spot.tagName === 'INPUT') moveSpot('down'); else if (spot) spot.click();
+      if (view === 'now') unmark(700);
     } else activate();
     return true;
   }
@@ -857,8 +868,19 @@ addEventListener('keydown', (e) => {
 }, true);
 
 $$('#top button').forEach((n) => { n.tabIndex = -1; n.addEventListener('click', () => { goZone('top', topButtons().indexOf(n), true); activate(); }); });
-$$('#player button').forEach((n) => { n.tabIndex = -1; n.addEventListener('click', () => { goZone('player', ctlButtons().indexOf(n), true); activate(); }); });
-$$('#now button').forEach((n) => { n.tabIndex = -1; n.addEventListener('click', () => { pick(n, true); media(n.dataset.media); }); });
+// Mit der Maus gedrückt bleibt nichts markiert, markiert wird nur beim Steuern mit den Pfeiltasten.
+$$('#player button').forEach((n) => { n.tabIndex = -1; n.addEventListener('click', () => { if (zone === 'player') goZone('row', index, true); media(n.dataset.media); }); });
+$$('#now button').forEach((n) => {
+  n.tabIndex = -1;
+  n.addEventListener('click', (e) => {
+    pick(n, true);
+    if (e.detail) unmark(0);      // echter Mausklick, bei Enter ist detail 0
+    media(n.dataset.media);
+  });
+});
+// Klick aufs Cover oder daneben schließt die Ansicht. Die Lücken zwischen den Knöpfen zählen nicht,
+// sonst wäre knapp daneben gleich ganz zu.
+$('#now').addEventListener('click', (e) => { if (!e.target.closest('button, .ctl')) goBack(); });
 $('#scrim').addEventListener('click', () => closeSheet());
 addEventListener('contextmenu', (e) => e.preventDefault());
 // Maus: Rad blättert, Zurück-Taste geht zurück, Zeiger verschwindet von selbst.
