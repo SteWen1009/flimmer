@@ -131,8 +131,14 @@ test('Settings end with the maker and links to GitHub', async () => {
   await p.click('[data-act=settings]');
   assert.equal(await p.textContent('.credit b'), 'Created by SteWen1009');
   assert.match(await p.textContent('.credit small'), /gratis/);
-  await p.click('.credit .btn:last-child');
-  assert.deepEqual((await p.sent('link')).map((m) => m.url), ['https://github.com/SteWen1009/flimmer/issues/new/choose']);
+  for (const b of await p.$$('.credit .btn')) await b.click();
+  await p.click('.opt:has-text("Wunsch oder Fehler melden")');
+  const links = (await p.sent('link')).map((m) => m.url);
+  assert.deepEqual(links, ['https://ko-fi.com/stewen1009', 'https://github.com/SteWen1009', 'https://www.instagram.com/stewen1009/', 'https://github.com/SteWen1009/flimmer/issues/new/choose']);
+  for (const f of ['windows/MainForm.cs', 'mac/Stage.swift']) {
+    const code = await file(f);
+    for (const url of links) assert.ok(code.includes(`"${url}"`), `${f} opens ${url}`);
+  }
   for (let i = 0; i < 25; i++) await p.press('ArrowDown');
   assert.equal(await p.evaluate(() => document.activeElement.closest('.credit') !== null), true, 'reachable with the arrow keys');
 });
@@ -359,6 +365,15 @@ test('Up next: song at the bottom right, queue on hover, click skips ahead', asy
   assert.equal(await p.textContent('#next button b'), 'Zwei');
   const at = await p.evaluate(() => { const r = document.querySelector('#next button').getBoundingClientRect(); return [innerWidth - r.right, innerHeight - r.bottom]; });
   assert.ok(at[0] < 100 && at[1] < 60, String(at));
+  // Nothing moves for a while: only a small cover is left, further into the corner
+  const size = () => p.evaluate(() => { const r = document.querySelector('#next button').getBoundingClientRect(); return [r.width, innerWidth - r.right, innerHeight - r.bottom].map(Math.round); });
+  const awake = await size();
+  await p.waitForTimeout(5600);
+  const still = await size();
+  assert.ok(still[0] < 60 && still[1] < awake[1] && still[2] < awake[2], `${awake} ${still}`);
+  await p.mouse.move(300, 300);
+  await p.waitForTimeout(900);
+  assert.deepEqual(await size(), awake);
   await p.hover('#next button');
   await p.waitForTimeout(350);
   assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('#next ol')).opacity), '1');

@@ -19,6 +19,8 @@ Dark, simple and controlled like Apple TV or PlayStation. In five languages.
 <a href="https://github.com/SteWen1009/flimmer/releases/latest/download/Flimmer.exe"><img src="docs/windows-en.svg" alt="Download for Windows" height="64"></a>&nbsp;&nbsp;
 <a href="https://github.com/SteWen1009/flimmer/releases/latest/download/Flimmer.dmg"><img src="docs/mac-en.svg" alt="Download for Mac" height="64"></a>
 
+Flimmer is free. Like it? [Treat me to a coffee](https://ko-fi.com/stewen1009)
+
 [All versions](https://github.com/SteWen1009/flimmer/releases) and [what has changed](CHANGELOG.md)
 
 <img src="docs/start.jpg" width="820" alt="Home screen with the apps in a row, YouTube is selected and lit">
@@ -48,6 +50,10 @@ Only once. After that Flimmer tells you when there is a new version: click **Ins
 3. Open **System Settings → Privacy & Security**, scroll to the bottom and click **Open Anyway** next to Flimmer.
 
 Both messages appear because Flimmer has no paid certificate.
+
+Flimmer is free and I build it in my spare time. If you like it, this helps to keep it going:
+
+<a href="https://ko-fi.com/stewen1009"><img src="docs/coffee-en.svg" alt="Treat me to a coffee" height="64"></a>
 
 ## What it does
 

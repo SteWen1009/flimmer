@@ -381,7 +381,15 @@ body[data-view='now'] #now { visibility: visible; opacity: 1; transition-delay: 
 #lyrics { transition: opacity .25s linear; }
 #now:has(#next:hover) #lyrics { opacity: .2; }
 #next:has(ol:empty) ol { display: none; }
-#now.still #next { opacity: .45; }
+/* Nobody touches anything: only the small cover stays, right in the corner */
+#next { transition: opacity .6s linear, right .6s var(--ease), bottom .6s var(--ease); }
+#next button i { transition: width .6s var(--ease); }
+#next button span { max-width: calc(var(--u) * 23); transition: opacity .3s linear .15s, max-width .5s var(--ease); }
+#next button { transition: opacity .2s linear, gap .5s var(--ease); }
+#now.still #next:not(:hover) { opacity: .45; right: calc(var(--u) * 1); bottom: calc(var(--u) * 1); }
+#now.still #next:not(:hover) button { gap: 0; }
+#now.still #next:not(:hover) button i { width: calc(var(--u) * 2.2); }
+#now.still #next:not(:hover) button span { max-width: 0; opacity: 0; transition: opacity .25s linear, max-width .6s var(--ease); }
 /* Unfolded, the queue gets a dark ground so it stays readable above the lyrics */
 #next::before { content: ''; position: absolute; inset: calc(var(--u) * -6) calc(var(--pad) * -1) calc(var(--u) * -2.6) calc(var(--u) * -9); z-index: -1; background: radial-gradient(farthest-side at 70% 60%, #000e 35%, transparent); opacity: 0; transition: opacity .25s linear; pointer-events: none; }
 #next:hover::before { opacity: 1; }

@@ -19,6 +19,8 @@
 <a href="https://github.com/SteWen1009/flimmer/releases/latest/download/Flimmer.exe"><img src="docs/windows-ru.svg" alt="Скачать (Windows)" height="64"></a>&nbsp;&nbsp;
 <a href="https://github.com/SteWen1009/flimmer/releases/latest/download/Flimmer.dmg"><img src="docs/mac-ru.svg" alt="Скачать (Mac)" height="64"></a>
 
+Flimmer бесплатный. Нравится? [Угостите меня кофе](https://ko-fi.com/stewen1009)
+
 [Все версии](https://github.com/SteWen1009/flimmer/releases) и [что изменилось](CHANGELOG.md) (на английском)
 
 <img src="docs/start.jpg" width="820" alt="Главный экран с приложениями в ряд, YouTube выбран и светится">
@@ -48,6 +50,10 @@ English, Deutsch, Français, Español и Русский. Flimmer запуска�
 3. Откройте **Системные настройки → Конфиденциальность и безопасность**, прокрутите вниз и нажмите **Всё равно открыть** рядом с Flimmer.
 
 Оба сообщения появляются, потому что у Flimmer нет платного сертификата.
+
+Flimmer бесплатный, я делаю его в свободное время. Если он вам нравится, так вы поможете мне продолжать:
+
+<a href="https://ko-fi.com/stewen1009"><img src="docs/coffee-ru.svg" alt="Угостите меня кофе" height="64"></a>
 
 ## Что он умеет
 

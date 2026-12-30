@@ -2,6 +2,11 @@
 
 All versions with their downloads are on the [releases page](https://github.com/SteWen1009/flimmer/releases).
 
+## 1.3.1
+
+- Big cover: when you don't touch anything, only the small cover of the next song stays in the corner
+- Settings: wishes and bugs have their own place, and you can treat me to a coffee at the very end
+
 ## 1.3.0
 
 - Flimmer speaks English, German, French, Spanish and Russian

@@ -19,6 +19,8 @@ Dunkel, schlicht und bedient wie Apple TV oder PlayStation. In fünf Sprachen.
 <a href="https://github.com/SteWen1009/flimmer/releases/latest/download/Flimmer.exe"><img src="docs/windows-de.svg" alt="Für Windows laden" height="64"></a>&nbsp;&nbsp;
 <a href="https://github.com/SteWen1009/flimmer/releases/latest/download/Flimmer.dmg"><img src="docs/mac-de.svg" alt="Für Mac laden" height="64"></a>
 
+Flimmer ist gratis. Gefällt es dir? [Spendier mir einen Kaffee](https://ko-fi.com/stewen1009)
+
 [Alle Versionen](https://github.com/SteWen1009/flimmer/releases) und [was sich geändert hat](CHANGELOG.md) (auf Englisch)
 
 <img src="docs/start.jpg" width="820" alt="Startbildschirm mit den Apps in einer Reihe, YouTube ist ausgewählt und leuchtet">
@@ -48,6 +50,10 @@ Nur beim ersten Mal. Danach meldet sich Flimmer selbst, wenn es eine neue Versio
 3. **Systemeinstellungen → Datenschutz & Sicherheit** öffnen, ganz nach unten scrollen und bei Flimmer auf **Dennoch öffnen** klicken.
 
 Beide Meldungen kommen, weil Flimmer kein bezahltes Zertifikat hat.
+
+Flimmer ist gratis und entsteht in meiner Freizeit. Wenn es dir gefällt, hilfst du mir damit beim Weiterbauen:
+
+<a href="https://ko-fi.com/stewen1009"><img src="docs/coffee-de.svg" alt="Kaffee spendieren" height="64"></a>
 
 ## Was es kann
 

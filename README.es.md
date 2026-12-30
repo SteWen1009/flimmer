@@ -19,6 +19,8 @@ Oscura, sencilla y tan fácil de manejar como Apple TV o PlayStation. En cinco i
 <a href="https://github.com/SteWen1009/flimmer/releases/latest/download/Flimmer.exe"><img src="docs/windows-es.svg" alt="Descargar (Windows)" height="64"></a>&nbsp;&nbsp;
 <a href="https://github.com/SteWen1009/flimmer/releases/latest/download/Flimmer.dmg"><img src="docs/mac-es.svg" alt="Descargar (Mac)" height="64"></a>
 
+Flimmer es gratis. ¿Te gusta? [Invítame a un café](https://ko-fi.com/stewen1009)
+
 [Todas las versiones](https://github.com/SteWen1009/flimmer/releases) y [qué ha cambiado](CHANGELOG.md) (en inglés)
 
 <img src="docs/start.jpg" width="820" alt="Pantalla de inicio con las apps en fila, YouTube está seleccionada e iluminada">
@@ -48,6 +50,10 @@ Solo una vez. Después, Flimmer te avisa cuando hay una versión nueva: haz clic
 3. Abre **Ajustes del Sistema → Privacidad y seguridad**, baja hasta el final y haz clic en **Abrir igualmente** junto a Flimmer.
 
 Ambos mensajes aparecen porque Flimmer no tiene un certificado de pago.
+
+Flimmer es gratis y lo hago en mi tiempo libre. Si te gusta, así me ayudas a seguir:
+
+<a href="https://ko-fi.com/stewen1009"><img src="docs/coffee-es.svg" alt="Invítame a un café" height="64"></a>
 
 ## Qué sabe hacer
 

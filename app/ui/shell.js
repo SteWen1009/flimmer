@@ -539,6 +539,8 @@ function buildSettings() {
     }),
     el('h2', {}, say('set.accounts')),
     option({ title: say('set.signOut'), text: say('set.signOutText'), run: askLogout }),
+    el('h2', {}, say('set.help')),
+    option({ title: say('set.wish'), text: say('set.wishText'), run: () => { play('on'); send({ t: 'link', url: LINKS.wish }); } }),
     credit(),
   ].filter(Boolean);
   $('#settings').replaceChildren(
@@ -546,13 +548,20 @@ function buildSettings() {
     el('p', { class: 'foot keys' }, el('img', { class: 'brand', src: 'brand/mark.png', alt: '' }), `Flimmer ${env.version}`, keys(['← →', say('change')], ['Esc', say('back')])));
 }
 
-// Who made it, and where wishes and bugs go. The host program opens the links in the normal browser.
-const MAKER = 'https://github.com/SteWen1009';
+// The host program opens these in the normal browser, and only these (MainForm.cs, Stage.swift).
+const LINKS = {
+  wish: 'https://github.com/SteWen1009/flimmer/issues/new/choose',
+  coffee: 'https://ko-fi.com/stewen1009',
+  github: 'https://github.com/SteWen1009',
+  instagram: 'https://www.instagram.com/stewen1009/',
+};
+
+// Who made it
 function credit() {
   const link = (text, url) => el('button', { class: 'btn', tabIndex: -1, 'data-f': 'btn', on: { click(e) { pick(e.currentTarget, true); play('on'); send({ t: 'link', url }); } } }, text);
   return el('div', { class: 'credit' }, el('img', { src: 'brand/mark.png', alt: '' }),
     el('div', {}, el('b', {}, say('credit.by', { name: 'SteWen1009' })), el('small', {}, say('credit.free')),
-      el('div', { class: 'links' }, link('GitHub', MAKER), link(say('credit.wish'), `${MAKER}/flimmer/issues/new/choose`))));
+      el('div', { class: 'links' }, link(say('credit.coffee'), LINKS.coffee), link('GitHub', LINKS.github), link('Instagram', LINKS.instagram))));
 }
 
 function askLogout() {

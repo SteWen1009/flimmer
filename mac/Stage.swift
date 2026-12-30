@@ -3,6 +3,12 @@ import WebKit
 
 /// The window: home screen, open apps and quick menu on top of each other.
 @MainActor final class Stage: NSObject, NSWindowDelegate {
+    /// The links at the end of the settings, nothing else opens in the normal browser
+    private static let links = [
+        "https://github.com/SteWen1009/flimmer/issues/new/choose", "https://ko-fi.com/stewen1009",
+        "https://github.com/SteWen1009", "https://www.instagram.com/stewen1009/",
+    ]
+
     let window: NSWindow
     let root = RootView()
     let shell = ShellPane(), bar = ShellPane()
@@ -105,7 +111,7 @@ import WebKit
         case "ready": ready()
         case "save": if let s = m.obj("state") { save(s) }
         case "open": if let i = m.obj("app").flatMap(AppInfo.init) { open(i) }
-        case "link": if let u = URL(string: m.str("url")), u.absoluteString.hasPrefix("https://github.com/SteWen1009") { NSWorkspace.shared.open(u) }
+        case "link": if Stage.links.contains(m.str("url")), let u = URL(string: m.str("url")) { NSWorkspace.shared.open(u) }
         case "cancelOpen": opening = nil; arrange()
         case "openMini": if let mini { show(mini) }
         case "slot": miniSlot = CGRect(x: m.num("x"), y: m.num("y"), width: m.num("w"), height: m.num("h")); placeMini()

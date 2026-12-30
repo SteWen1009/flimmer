@@ -235,10 +235,16 @@ namespace Flimmer
             }
         }
 
-        /// <summary>Opens the project's own pages in the normal browser, nothing else.</summary>
+        /// <summary>Opens the links at the end of the settings in the normal browser, nothing else.</summary>
+        private static readonly string[] Links =
+        {
+            "https://github.com/SteWen1009/flimmer/issues/new/choose", "https://ko-fi.com/stewen1009",
+            "https://github.com/SteWen1009", "https://www.instagram.com/stewen1009/",
+        };
+
         private static void Link(string url)
         {
-            if (url.StartsWith("https://github.com/SteWen1009", StringComparison.Ordinal)) Try(() => Process.Start(url));
+            if (Links.Contains(url)) Try(() => Process.Start(url));
         }
 
         private void ToFront()

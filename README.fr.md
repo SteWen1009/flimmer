@@ -19,6 +19,8 @@ Sombre, sobre, et aussi simple à piloter qu’une Apple TV ou une PlayStation. 
 <a href="https://github.com/SteWen1009/flimmer/releases/latest/download/Flimmer.exe"><img src="docs/windows-fr.svg" alt="Télécharger (Windows)" height="64"></a>&nbsp;&nbsp;
 <a href="https://github.com/SteWen1009/flimmer/releases/latest/download/Flimmer.dmg"><img src="docs/mac-fr.svg" alt="Télécharger (Mac)" height="64"></a>
 
+Flimmer est gratuit. Il vous plaît ? [Offrez-moi un café](https://ko-fi.com/stewen1009)
+
 [Toutes les versions](https://github.com/SteWen1009/flimmer/releases) et [les nouveautés](CHANGELOG.md) (en anglais)
 
 <img src="docs/start.jpg" width="820" alt="Écran d’accueil avec les applis alignées, YouTube est sélectionné et s’illumine">
@@ -48,6 +50,10 @@ Une seule fois. Ensuite, Flimmer vous prévient quand une nouvelle version est d
 3. Ouvrez **Réglages Système → Confidentialité et sécurité**, descendez tout en bas et cliquez sur **Ouvrir quand même** à côté de Flimmer.
 
 Ces deux messages apparaissent parce que Flimmer n’a pas de certificat payant.
+
+Flimmer est gratuit et je le développe sur mon temps libre. S’il vous plaît, voici comment m’aider à continuer :
+
+<a href="https://ko-fi.com/stewen1009"><img src="docs/coffee-fr.svg" alt="Offrez-moi un café" height="64"></a>
 
 ## Ce qu’il sait faire
 
