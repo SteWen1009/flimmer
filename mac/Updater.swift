@@ -77,6 +77,7 @@ enum Updater {
         try data.write(to: dmg)
 
         let disk = work.appendingPathComponent("disk")
+        try FileManager.default.createDirectory(at: disk, withIntermediateDirectories: true)
         try runTool("/usr/bin/hdiutil", "attach", dmg.path, "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", disk.path)
         defer { _ = try? runTool("/usr/bin/hdiutil", "detach", disk.path, "-force") }
         let fresh = parent.appendingPathComponent(".Flimmer-neu.app")

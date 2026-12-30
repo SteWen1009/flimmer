@@ -46,6 +46,10 @@ jobs:
           mac/build.sh 2>&1 | tee probe/bau.txt
           export FLIMMER_TESTTOKEN=${{ github.token }}
           perl -e 'alarm 420; exec @ARGV' out/Flimmer.app/Contents/MacOS/Flimmer --selftest "$PWD/probe" 2>&1 | tee probe/ausgabe.txt
+      - name: Update-Knopf
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash .github/mac-update.sh out/Flimmer.app probe 2>&1 | tee probe/update.txt
       - name: Bilder ablegen
         if: always()
         env: { GH_TOKEN: '${{ github.token }}' }
