@@ -78,20 +78,6 @@ function build() {
     items[items.length - 1].dataset.key = 'close';
   }
 
-  if (cur) {
-    const box = document.createElement('div'), level = document.createElement('span');
-    box.className = 'laut';
-    level.textContent = `Ton ${data.volume} %`;
-    const step = (text, label, up) => {
-      const n = button('act', text, () => { play('move', up ? 1 : 0); send({ t: 'volume', id: cur.id, up }); });
-      n.setAttribute('aria-label', label);
-      n.dataset.key = up ? 'lauter' : 'leiser';
-      return n;
-    };
-    box.append(step('−', 'Leiser', false), level, step('+', 'Lauter', true));
-    parts.push(box);
-  }
-
   const gap = document.createElement('div');
   gap.className = 'gap';
   parts.push(gap);
@@ -145,7 +131,6 @@ function close() { play('back'); send({ t: 'closeBar' }); }
 function key(k) {
   if (k === 'ArrowRight') return pick(index + 1);
   if (k === 'ArrowLeft') return pick(index - 1);
-  if (k === '+' || k === '-') { const n = items.find((x) => x.dataset.key === (k === '+' ? 'lauter' : 'leiser')); return n && n.click(); }
   if (k === 'ArrowUp' || k === 'ArrowDown') {
     const next = nearest(items[index], items, ARROWS[k]);
     if (next) return pick(items.indexOf(next));
@@ -167,7 +152,7 @@ startPad((k) => key(k === 'Home' ? 'Escape' : k));
 
 onMessage((m) => {
   if (m.t !== 'bar') return;
-  data = { apps: m.apps || [], own: (m.state && m.state.own) || [], current: m.current, volume: m.volume ?? 100 };
+  data = { apps: m.apps || [], own: (m.state && m.state.own) || [], current: m.current };
   if (m.state && m.state.settings) configureSound(m.state.settings.sound !== false, m.state.settings.volume ?? 60);
   const opening = m.open && !isOpen;
   if (opening) { index = 0; items = []; }

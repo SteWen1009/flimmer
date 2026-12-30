@@ -100,7 +100,6 @@ namespace Flimmer
                 case "save": Save(m.Obj("state")); break;
                 case "open": var info = AppInfo.From(m.Obj("app") ?? new Dictionary<string, object>()); if (info != null) { if (info.Native != "") OpenExternal(info); else Open(info); } break;
                 case "cancelOpen": opening = null; break;
-                case "volume": if (apps.TryGetValue(m.Str("id"), out var loud)) loud.ChangeVolume(m.Bool("up")); break;
                 case "media": if (apps.TryGetValue(m.Str("id"), out var a)) a.Media(m.Str("cmd")); break;
                 case "closeApp": CloseApp(m.Str("id")); break;
                 case "quit": Close(); break;
@@ -173,7 +172,7 @@ namespace Flimmer
         {
             bar.Send(new
             {
-                t = "bar", open = open || barOpen, state = Settings.State, current = current?.Info.Id, volume = current?.Volume ?? 100,
+                t = "bar", open = open || barOpen, state = Settings.State, current = current?.Info.Id,
                 apps = apps.Values.Select(v => new { id = v.Info.Id, playing = v.Playing, title = v.Title, artist = v.Artist, art = v.Art, icon = Icons.Stamp(v.Info.Id), own = Icons.IsOwn(v.Info.Id) }).ToArray(),
             });
         }

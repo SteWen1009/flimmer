@@ -290,8 +290,6 @@ body.bar { --u: max(.8vw, 10px); background: #0d100e; }
 #bar kbd { font: inherit; margin-left: .6em; opacity: .55; }
 #bar .act.f { background: var(--text); color: #000; }
 #bar .gap { flex: 1; }
-#bar .laut { display: flex; align-items: center; color: var(--dim); font-size: calc(var(--u) * 1.1); }
-#bar .laut span { min-width: 5.4em; text-align: center; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: .01s !important; transition-delay: 0s !important; }

@@ -3,7 +3,7 @@
 (() => {
   if (window.top !== window || window.__flimmerLeave) return;
   const post = (m) => { try { window.chrome.webview.postMessage(m); } catch { /* ohne Flimmer */ } };
-  let host = null, box = null, loud = null, level = null, hideTimer = 0, edgeTimer = 0;
+  let host = null, box = null, hideTimer = 0, edgeTimer = 0;
 
   const CSS = `
     :host { all: initial; position: fixed; inset: 0 0 auto 0; margin: 0; padding: 0; border: 0; width: 100%; height: 0; background: none; overflow: visible; z-index: 2147483647; }
@@ -13,10 +13,6 @@
     div.on { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
     button { all: unset; cursor: pointer; padding: 11px 18px; border-radius: 11px; }
     button:hover { background: #f0f3ee; color: #000; }
-    span { min-width: 5.2em; text-align: center; color: #939b95; }
-    .laut { display: none; position: static; padding: 0; background: none; box-shadow: none; transform: none; opacity: 1; pointer-events: auto; gap: 2px; border-left: 1px solid #2f3632; border-radius: 0; padding-left: 6px; }
-    .laut.da { display: flex; }
-    .laut button { padding: 11px 15px; }
     kbd { font: inherit; color: #939b95; margin-left: 9px; }
     button:hover kbd { color: #3a403c; }`;
 
@@ -36,18 +32,6 @@
       b.addEventListener('click', (e) => { e.stopPropagation(); hide(); post({ t }); });
       box.append(b);
     }
-    loud = document.createElement('div');
-    loud.className = 'laut';
-    level = document.createElement('span');
-    const step = (text, label, by) => {
-      const b = document.createElement('button');
-      b.tabIndex = -1; b.textContent = text; b.title = label;
-      b.addEventListener('click', (e) => { e.stopPropagation(); if (window.__flimmer) window.__flimmer.changeVolume(by); });
-      return b;
-    };
-    loud.append(step('−', 'Leiser (Taste -)', -0.05), level, step('+', 'Lauter (Taste +)', 0.05));
-    box.append(loud);
-    box.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); if (window.__flimmer) window.__flimmer.changeVolume(e.deltaY < 0 ? 0.05 : -0.05); }, { passive: false });
     for (const t of ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'dblclick']) box.addEventListener(t, (e) => e.stopPropagation());
     root.append(box);
     // Als Popover liegt die Leiste auch über Videos im Vollbild.
@@ -58,20 +42,10 @@
     if (!host) build();
     if (!host.isConnected) (document.body || document.documentElement).append(host);
     try { if (host.matches(':popover-open')) host.hidePopover(); host.showPopover(); } catch { /* geht auch ohne */ }
-    paintVolume();
     void box.offsetWidth;
     box.classList.add('on');
     clearTimeout(hideTimer);
     if (ms) hideTimer = setTimeout(hide, ms);
-  }
-  const isTv = () => location.hostname === 'www.youtube.com' && location.pathname.startsWith('/tv');
-  function paintVolume() {
-    loud.classList.toggle('da', isTv() && !!window.__flimmer);
-    if (window.__flimmer) level.textContent = `Ton ${window.__flimmer.getVolume()} %`;
-  }
-  function volume() {
-    const open = box && box.classList.contains('on');
-    if (!open) show(1600); else paintVolume();
   }
   function hide() {
     clearTimeout(hideTimer);
@@ -90,5 +64,5 @@
     }
   }, true);
 
-  Object.defineProperty(window, '__flimmerLeave', { value: { hint: () => show(5000), volume }, enumerable: false });
+  Object.defineProperty(window, '__flimmerLeave', { value: { hint: () => show(5000) }, enumerable: false });
 })();

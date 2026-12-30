@@ -242,10 +242,8 @@ namespace Flimmer
                 form.Open(Info("youtube", "tv"));
                 await Until(() => form.Current != null, 15000);
                 await Task.Delay(7000);
-                var loud = await Eval(form.Current, "for(let i=0;i<6;i++)window.__flimmer.changeVolume(-0.05);window.__flimmer.getVolume()");
                 await Task.Delay(500);
                 await Shot(form.Current, "84-youtube-tv-" + name);
-                if (size.Width == 480) Check("Lautstärke in der Fernseh-Ansicht", loud == "70", loud);
                 form.CloseApp("youtube");
             }
             form.Bounds = full;

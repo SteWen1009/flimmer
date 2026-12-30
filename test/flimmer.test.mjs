@@ -331,21 +331,22 @@ test('Webseite: Leiste am oberen Rand für die Maus', async () => {
   assert.equal(await p.evaluate(() => window.posts.length), 2);
 });
 
-test('Fernseh-Ansicht: Lautstärke mit Plus und Minus, gilt auch fürs nächste Video', async () => {
+test('Lautstärke gehört der App: Flimmer verstellt sie nie, auch nicht beim nächsten Lied', async () => {
   const p = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-  await p.route('https://www.youtube.com/tv', (r) => r.fulfill({ contentType: 'text/html', body: '<body><video id=v></video></body>' }));
   await p.addInitScript({ content: await file('src/inject/media.js') });
   await p.addInitScript({ content: await file('src/inject/leave.js') });
-  await p.goto('https://www.youtube.com/tv');
-  for (let i = 0; i < 6; i++) await p.keyboard.press('-');
-  assert.equal(await p.evaluate(() => document.querySelector('#v').volume), 0.7);
-  await p.evaluate(() => { document.querySelector('#v').volume = 1; });
-  await p.waitForTimeout(80);
+  await p.goto(pages.url + 'seite.html');
+  // Wie bei Spotify: Der Player hängt nicht im Dokument und die App setzt ihre Lautstärke selbst
+  await p.evaluate(() => { window.lied = new Audio(); window.lied.volume = 0.3; window.lied.play().catch(() => {}); });
+  await p.mouse.move(640, 300);
+  await p.mouse.move(640, 2);
+  await p.waitForTimeout(500);
+  await p.mouse.move(640, 28);
+  await p.mouse.wheel(0, -400);
   await p.keyboard.press('+');
-  assert.equal(await p.evaluate(() => document.querySelector('#v').volume), 0.75);
-  await p.reload();
-  await p.evaluate(() => { document.querySelector('#v').play().catch(() => {}); });
-  assert.equal(await p.evaluate(() => document.querySelector('#v').volume), 0.75);
+  await p.waitForTimeout(100);
+  await p.evaluate(() => { window.__flimmer.leave(); window.lied.volume = 0.3; window.lied.play().catch(() => {}); });
+  assert.equal(await p.evaluate(() => window.lied.volume), 0.3);
 });
 
 test('F4 schließt am Startbildschirm eine offene App', async () => {
@@ -370,7 +371,7 @@ test('Medien: meldet Titel und reicht Befehle weiter', async () => {
     navigator.mediaSession.setActionHandler('pause', () => { window.pausiert = true; navigator.mediaSession.playbackState = 'paused'; });
   });
   await p.waitForTimeout(1200);
-  assert.deepEqual((await p.posts('media')).at(-1), { t: 'media', playing: true, title: 'Lied', artist: 'Band', art: 'https://example.org/a.png', volume: 100 });
+  assert.deepEqual((await p.posts('media')).at(-1), { t: 'media', playing: true, title: 'Lied', artist: 'Band', art: 'https://example.org/a.png' });
   await p.evaluate(() => window.__flimmer.cmd('pause'));
   await p.waitForTimeout(400);
   assert.equal(await p.evaluate(() => window.pausiert), true);

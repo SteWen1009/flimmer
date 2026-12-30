@@ -22,9 +22,7 @@
     if (!elements.has(this)) {
       elements.add(this);
       for (const e of ['playing', 'pause', 'ended']) this.addEventListener(e, () => setTimeout(report, 60));
-      this.addEventListener('volumechange', () => { if (TV) applyVolume(); });
     }
-    applyVolume();
     return nativePlay.apply(this, args);
   };
 
@@ -35,30 +33,6 @@
     return false;
   };
 
-  // Lautstärke: Die Fernseh-Ansicht von YouTube hat keinen Regler, also bringt Flimmer einen mit.
-  // Auf anderen Seiten greift sie erst ein, wenn man sie wirklich verstellt.
-  const TV = location.hostname === 'www.youtube.com' && location.pathname.startsWith('/tv');
-  let volume = null;
-  if (TV) try { const v = parseFloat(localStorage.getItem('flimmer-lautstaerke')); if (v >= 0 && v <= 1) volume = v; } catch { /* kein Speicher */ }
-  function applyVolume() {
-    if (volume === null) return;
-    for (const m of media()) if (Math.abs(m.volume - volume) > 0.004) m.volume = volume;
-  }
-  function currentVolume() {
-    if (volume !== null) return volume;
-    for (const m of media()) if (!m.paused) return m.volume;
-    return 1;
-  }
-  function changeVolume(step) {
-    volume = Math.round(Math.max(0, Math.min(1, currentVolume() + step)) * 20) / 20;
-    applyVolume();
-    if (TV) try { localStorage.setItem('flimmer-lautstaerke', String(volume)); } catch { /* kein Speicher */ }
-    const p = Math.round(volume * 100);
-    if (window.__flimmerLeave) window.__flimmerLeave.volume(p);
-    report();
-    return p;
-  }
-
   let last = '';
   function report() {
     const d = ms && ms.metadata;
@@ -68,7 +42,6 @@
       title: String((d && d.title) || '').slice(0, 200),
       artist: String((d && d.artist) || '').slice(0, 200),
       art: /^https:/.test(art) ? art.slice(0, 1000) : '',
-      volume: Math.round(currentVolume() * 100),
     };
     const s = JSON.stringify(m);
     if (s !== last) { last = s; post(m); }
@@ -90,7 +63,7 @@
   // Beim Verlassen einer Video-App: alles anhalten, was läuft.
   const leave = () => { for (const m of media()) if (!m.paused) m.pause(); report(); };
 
-  Object.defineProperty(window, '__flimmer', { value: { cmd, leave, report, handlers, changeVolume, getVolume: () => Math.round(currentVolume() * 100) }, enumerable: false });
+  Object.defineProperty(window, '__flimmer', { value: { cmd, leave, report, handlers }, enumerable: false });
 
   // Textfelder: dort gehören Pos1 und Rücktaste dem Schreiben.
   const editable = (n) => {
@@ -98,12 +71,6 @@
     return !!n && (n.isContentEditable || n.tagName === 'TEXTAREA' ||
       (n.tagName === 'INPUT' && !/^(button|checkbox|radio|range|submit|reset|color|file|image)$/i.test(n.type)));
   };
-  if (TV) addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.altKey || editable(document.activeElement)) return;
-    if (e.key !== '+' && e.key !== '-') return;
-    e.preventDefault(); e.stopImmediatePropagation();
-    changeVolume(e.key === '+' ? 0.05 : -0.05);
-  }, true);
   let wasEditing = false;
   const editing = () => {
     const e = editable(document.activeElement) || (document.activeElement && document.activeElement.tagName === 'IFRAME');
