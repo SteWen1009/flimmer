@@ -19,6 +19,18 @@ namespace Flimmer
         [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool SetForegroundWindow(IntPtr hWnd);
 
+        [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
+        [DllImport("user32.dll")] private static extern void mouse_event(uint flags, int x, int y, int data, UIntPtr extra);
+
+        /// <summary>Echter Mausklick, nur für den Probelauf.</summary>
+        internal static void Click(int x, int y)
+        {
+            SetCursorPos(x, y);
+            System.Threading.Thread.Sleep(80);
+            mouse_event(2, 0, 0, 0, UIntPtr.Zero);
+            mouse_event(4, 0, 0, 0, UIntPtr.Zero);
+        }
+
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hWnd, int attr, ref int value, int size);
 

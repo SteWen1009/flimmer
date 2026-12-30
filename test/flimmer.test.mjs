@@ -65,10 +65,10 @@ test('Fehlermeldung nennt die App', async () => {
 
 test('Optionen: verschieben, abnehmen und wieder auflegen wird gespeichert', async () => {
   const p = await shell();
-  await p.press('m', 'ArrowDown', 'Enter');
+  await p.press('F3', 'ArrowDown', 'Enter');
   assert.deepEqual((await p.saved()).pinned.slice(0, 2), ['spotify', 'netflix']);
   assert.equal(await p.lit(), 'Netflix');
-  await p.press('m');
+  await p.press('F3');
   await p.click('#sheet >> text=Vom Startbildschirm nehmen');
   assert.ok(!(await p.saved()).pinned.includes('netflix'));
   for (let i = 0; i < 9; i++) await p.press('ArrowRight');
@@ -93,7 +93,7 @@ test('Eigene App: prüft Eingaben, legt an und löscht wieder', async () => {
   const own = (await p.saved()).own[0];
   assert.equal(own.url, 'https://jellyfin.example.org/');
   assert.equal(await p.lit(), 'Mein Server');
-  await p.press('m');
+  await p.press('F3');
   await p.click('#sheet >> text=Löschen');
   assert.equal((await p.saved()).own.length, 0);
   assert.deepEqual(p.errors, []);
@@ -101,7 +101,7 @@ test('Eigene App: prüft Eingaben, legt an und löscht wieder', async () => {
 
 test('Einstellungen ändern sich mit Enter und Pfeilen', async () => {
   const p = await shell();
-  await p.press('ArrowUp', 'Enter', 'Enter');
+  await p.press('ArrowUp', 'ArrowRight', 'Enter', 'Enter');
   assert.equal((await p.saved()).settings.sound, false);
   await p.press('ArrowDown', 'ArrowRight');
   assert.equal((await p.saved()).settings.volume, 70);
@@ -159,7 +159,7 @@ test('Jede Fensterform: nichts ragt hinaus, Schrift bleibt lesbar', async () => 
     assert.ok(await inside('#top button, #clock, #row .big, #player, .ctl button, #note'), `Start ${name}`);
     const apart = await p.evaluate(() => { const a = document.querySelector('.bottom').getBoundingClientRect(), b = document.querySelector('#row .big').getBoundingClientRect(), c = document.querySelector('.top').getBoundingClientRect(); return a.top >= b.bottom && c.bottom <= b.top; });
     assert.ok(apart, `Überlappung ${name}`);
-    await p.press('ArrowUp', 'ArrowRight', 'Enter');
+    await p.press('ArrowUp', 'ArrowRight', 'ArrowRight', 'Enter');
     await p.waitForTimeout(250);
     assert.ok(await p.evaluate(() => [...document.querySelectorAll('.opt')].every((n) => { const r = n.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })), `Einstellungen ${name}`);
     await p.close();
@@ -175,6 +175,113 @@ test('Läuft Musik, erscheinen Titel und Bedienung', async () => {
   assert.equal(await p.isVisible('#player'), false);
   await p.press('ArrowRight');
   assert.equal(await p.lit(), 'Spotify');
+});
+
+test('Leertaste pausiert und spielt weiter, statt die App zu öffnen', async () => {
+  const p = await shell();
+  await p.press(' ');
+  assert.equal((await p.sent('open')).length + (await p.sent('media')).length, 0);
+  await p.recv({ t: 'running', apps: [{ id: 'spotify', playing: true, title: 'Lied', artist: 'Band' }] });
+  await p.press(' ');
+  await p.recv({ t: 'running', apps: [{ id: 'spotify', playing: false, title: 'Lied', artist: 'Band' }] });
+  await p.press(' ');
+  assert.deepEqual((await p.sent('media')).map((m) => m.cmd), ['pause', 'play']);
+  assert.equal((await p.sent('open')).length, 0);
+});
+
+test('Mini-Player: Video geht vor Musik, Platz wird gemeldet, Klick macht groß', async () => {
+  const p = await shell();
+  const yt = { id: 'youtube', playing: true, title: 'Ein Video', artist: 'Kanal', seek: true, dur: 600, pos: 10 };
+  const sp = { id: 'spotify', playing: false, title: 'Lied', artist: 'Band' };
+  await p.recv({ t: 'running', apps: [sp, yt] });
+  assert.equal(await p.textContent('#player b'), 'Lied');
+  await p.recv({ t: 'running', apps: [sp, yt], mini: 'youtube' });
+  assert.equal(await p.textContent('#player b'), 'Ein Video');
+  await p.waitForTimeout(80);
+  const slot = (await p.sent('slot')).at(-1), box = await p.locator('#player .art').boundingBox();
+  assert.ok(Math.abs(slot.w / slot.h - 16 / 9) < 0.02 && slot.w > 200, JSON.stringify(slot));
+  assert.ok(Math.abs(slot.x - box.x) < 1 && Math.abs(slot.y - box.y) < 1);
+  await p.press(' ', 'ArrowDown', 'ArrowRight', 'Enter', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'Enter');
+  assert.deepEqual((await p.sent('media')).map((m) => m.cmd), ['pause', 'seekforward']);
+  assert.equal((await p.sent('openMini')).length, 1);
+  await p.recv({ t: 'running', apps: [sp, { ...yt, title: '', seek: false }], mini: 'youtube' });
+  assert.equal(await p.textContent('#player b'), 'YouTube');
+  assert.equal(await p.locator('#player .ctl button:visible').count(), 1);
+  // In den Einstellungen wandert es in die Ecke, ohne Video ist der Platz leer
+  await p.press('Escape', 'ArrowUp', 'ArrowRight', 'Enter');
+  await p.waitForTimeout(80);
+  assert.ok((await p.sent('slot')).at(-1).x > 1000);
+  await p.recv({ t: 'running', apps: [sp] });
+  await p.waitForTimeout(80);
+  assert.equal((await p.sent('slot')).at(-1).w, 0);
+  assert.deepEqual(p.errors, []);
+});
+
+test('Großes Cover: öffnet per Klick, zeigt Titel und Farbe, Esc führt zurück', async () => {
+  const p = await shell();
+  await p.route('https://i.scdn.co/**', (r) => r.fulfill({ contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' }, body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="#2060d0"/></svg>' }));
+  const sp = { id: 'spotify', playing: true, title: 'Lied', artist: 'Band', art: 'https://i.scdn.co/image/ab67616d00001e02abc', dur: 200, pos: 100 };
+  await p.recv({ t: 'running', apps: [sp] });
+  await p.click('#player .art');
+  await p.waitForTimeout(400);
+  assert.equal(await p.textContent('#now h1'), 'Lied');
+  assert.match(await p.getAttribute('#now .cover img.on', 'src'), /ab67616d0000b273abc$/);
+  assert.equal(await p.evaluate(() => document.querySelector('.light.on').style.getPropertyValue('--light').replace(/\s+/g, ' ')), 'rgb(32 96 208)');
+  const done = await p.evaluate(() => Number(document.querySelector('#now .line').style.getPropertyValue('--done')));
+  assert.ok(done >= 0.5 && done < 0.52, String(done));
+  await p.press(' ', 'ArrowRight', 'Enter');
+  assert.deepEqual((await p.sent('media')).map((m) => m.cmd), ['pause', 'nexttrack']);
+  await p.recv({ t: 'running', apps: [{ ...sp, title: 'Zweites Lied', art: '' }] });
+  assert.equal(await p.textContent('#now h1'), 'Zweites Lied');
+  await p.press('Escape');
+  assert.equal(await p.evaluate(() => document.body.dataset.view), 'home');
+  await p.press('Enter');
+  await p.recv({ t: 'running', apps: [] });
+  assert.equal(await p.evaluate(() => document.body.dataset.view), 'home');
+  assert.deepEqual(p.errors, []);
+});
+
+test('Suche: lostippen, Dienst wählen, mit Suchbegriff öffnen', async () => {
+  const p = await shell();
+  await p.keyboard.type('mad max & co');
+  assert.equal(await p.inputValue('#search input'), 'mad max & co');
+  assert.equal(await p.lit(), 'Netflix');
+  await p.press('ArrowRight', 'ArrowRight');
+  assert.equal(await p.lit(), 'YouTube');
+  await p.keyboard.type('!');
+  assert.equal(await p.inputValue('#search input'), 'mad max & co!');
+  await p.press('ArrowRight', 'ArrowRight', 'Enter');
+  const { app } = (await p.sent('open')).at(-1);
+  assert.equal(app.go, 'https://www.youtube.com/results?search_query=mad%20max%20%26%20co!');
+  assert.equal(app.nav, 'web');
+  // Zurück aus der App: Startbildschirm, und der Dienst steht beim nächsten Mal vorne
+  await p.recv({ t: 'shown', id: 'youtube' });
+  await p.recv({ t: 'home', id: 'youtube' });
+  assert.equal(await p.evaluate(() => document.body.dataset.view), 'home');
+  await p.keyboard.type('xyz');
+  assert.equal(await p.lit(), 'YouTube');
+  await p.press('Escape');
+  assert.equal(await p.evaluate(() => document.body.dataset.view), 'home');
+  assert.deepEqual(p.errors, []);
+});
+
+test('Suche findet auch Apps selbst', async () => {
+  const p = await shell();
+  await p.keyboard.type('twi');
+  assert.equal(await p.lit(), 'Twitch');
+  await p.press('Enter');
+  const { app } = (await p.sent('open')).at(-1);
+  assert.equal(app.id, 'twitch');
+  assert.equal(app.go, '');
+});
+
+test('Suchadressen gehören zum jeweiligen Dienst', async () => {
+  const { CATALOG } = await import('../src/ui/catalog.js');
+  const tail = (u) => new URL(u).hostname.split('.').slice(-2).join('.');
+  for (const a of CATALOG.filter((x) => x.search)) {
+    assert.ok(a.search.includes('{q}'), a.id);
+    assert.equal(tail(a.search.replace('{q}', 'x')), tail(a.webUrl || a.url), a.id);
+  }
 });
 
 test('Update: Knopf, Neuigkeiten, Fortschritt, Fehler', async () => {
@@ -349,6 +456,21 @@ test('Lautstärke gehört der App: Flimmer verstellt sie nie, auch nicht beim n�
   assert.equal(await p.evaluate(() => window.lied.volume), 0.3);
 });
 
+test('Webseite: Leiste lässt sich auch im Vollbild anklicken', async () => {
+  const p = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await p.addInitScript(() => { window.posts = []; window.chrome = window.chrome || {}; window.chrome.webview = { postMessage: (m) => window.posts.push(m) }; });
+  await p.addInitScript({ content: await file('src/inject/leave.js') });
+  await p.goto(pages.url + 'seite.html');
+  await p.evaluate(() => document.querySelector('header').addEventListener('click', () => {}));
+  const cdp = await p.context().newCDPSession(p);
+  await cdp.send('Runtime.evaluate', { expression: "document.querySelector('main').requestFullscreen()", userGesture: true, awaitPromise: true });
+  await p.mouse.move(640, 300);
+  await p.mouse.move(640, 2);
+  await p.waitForTimeout(500);
+  await p.mouse.click(520, 28);
+  assert.deepEqual(await p.evaluate(() => window.posts), [{ t: 'goHome' }]);
+});
+
 test('F4 schließt am Startbildschirm eine offene App', async () => {
   const p = await shell();
   await p.press('F4');
@@ -371,9 +493,71 @@ test('Medien: meldet Titel und reicht Befehle weiter', async () => {
     navigator.mediaSession.setActionHandler('pause', () => { window.pausiert = true; navigator.mediaSession.playbackState = 'paused'; });
   });
   await p.waitForTimeout(1200);
-  assert.deepEqual((await p.posts('media')).at(-1), { t: 'media', playing: true, title: 'Lied', artist: 'Band', art: 'https://example.org/a.png' });
+  assert.deepEqual((await p.posts('media')).at(-1), { t: 'media', playing: true, title: 'Lied', artist: 'Band', art: 'https://example.org/a.png', seek: false, dur: 0, pos: 0 });
   await p.evaluate(() => window.__flimmer.cmd('pause'));
   await p.waitForTimeout(400);
   assert.equal(await p.evaluate(() => window.pausiert), true);
   assert.equal((await p.posts('media')).at(-1).playing, false);
+});
+
+// Mini-Player auf der Seite ------------------------------------------------------------
+
+async function filmseite(player = '') {
+  const p = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await p.addInitScript(() => { window.posts = []; window.chrome = window.chrome || {}; window.chrome.webview = { postMessage: (m) => window.posts.push(m) }; });
+  await p.addInitScript({ content: (await file('src/inject/media.js')).replace('/*PLAYER*/', player) });
+  await p.goto(pages.url + 'seite.html');
+  await p.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 640; c.height = 360;
+    const g = c.getContext('2d'); setInterval(() => { g.fillStyle = `hsl(${Date.now() / 20 % 360} 80% 50%)`; g.fillRect(0, 0, 640, 360); }, 40);
+    const v = document.createElement('video'); v.id = 'film'; v.style.cssText = 'width:800px;height:450px';
+    v.srcObject = c.captureStream(25); document.querySelector('main').prepend(v); await v.play();
+  });
+  await p.waitForFunction(() => document.querySelector('#film').readyState > 2);
+  const cdp = await p.context().newCDPSession(p);
+  p.ask = async (expression) => (await cdp.send('Runtime.evaluate', { expression, userGesture: true, awaitPromise: true, returnByValue: true })).result.value;
+  return p;
+}
+
+test('Seite: großes Video wird zum Mini-Player und wieder zurück', async () => {
+  const p = await filmseite();
+  assert.equal(await p.ask('window.__flimmer.canMini()'), true);
+  assert.equal(await p.ask('window.__flimmer.mini(true)'), true);
+  assert.equal(await p.evaluate(() => document.fullscreenElement.id), 'film');
+  await p.waitForTimeout(150);
+  await p.mouse.click(300, 300);
+  await p.mouse.click(1255, 25);
+  assert.deepEqual(await p.evaluate(() => window.posts.map((m) => m.t).filter((t) => t.startsWith('mini'))), ['miniOpen', 'miniClose']);
+  assert.equal(await p.ask('window.__flimmer.mini(false)'), true);
+  assert.equal(await p.evaluate(() => document.fullscreenElement), null);
+  assert.equal(await p.evaluate(() => document.querySelector('#film').paused), false);
+  assert.equal(await p.evaluate(() => document.querySelector('flimmer-mini')), null);
+});
+
+test('Seite: war das Video schon im Vollbild, bleibt es das nach dem Mini-Player', async () => {
+  const p = await filmseite();
+  await p.ask("document.querySelector('main').requestFullscreen().then(()=>true)");
+  assert.equal(await p.ask('window.__flimmer.mini(true)'), true);
+  assert.equal(await p.ask('window.__flimmer.mini(false)'), true);
+  assert.equal(await p.evaluate(() => document.fullscreenElement.tagName), 'MAIN');
+});
+
+test('Seite: kein Mini-Player für Pausiertes, Stummes und Vorschauen', async () => {
+  const p = await filmseite();
+  await p.evaluate(() => { document.querySelector('#film').muted = true; });
+  assert.equal(await p.ask('window.__flimmer.canMini()'), false);
+  await p.evaluate(() => { const v = document.querySelector('#film'); v.muted = false; v.pause(); });
+  assert.equal(await p.ask('window.__flimmer.canMini()'), false);
+  const q = await filmseite('/watch/');
+  assert.equal(await q.ask('window.__flimmer.canMini()'), false);
+  await q.evaluate(() => history.pushState(null, '', '/watch/1'));
+  assert.equal(await q.ask('window.__flimmer.canMini()'), true);
+});
+
+test('Seite: tauscht sie das Video aus, meldet sich der Mini-Player', async () => {
+  const p = await filmseite();
+  await p.ask('window.__flimmer.mini(true)');
+  await p.evaluate(() => document.querySelector('#film').remove());
+  await p.waitForTimeout(300);
+  assert.equal(await p.evaluate(() => window.posts.some((m) => m.t === 'miniLost')), true);
 });

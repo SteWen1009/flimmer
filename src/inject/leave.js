@@ -40,7 +40,10 @@
 
   function show(ms) {
     if (!host) build();
-    if (!host.isConnected) (document.body || document.documentElement).append(host);
+    // Im Vollbild ist nur anklickbar, was im Vollbild-Element steckt
+    const fs = document.fullscreenElement;
+    const home = fs && !/^(VIDEO|IFRAME)$/.test(fs.tagName) ? fs : document.body || document.documentElement;
+    if (host.parentNode !== home) home.append(host);
     try { if (host.matches(':popover-open')) host.hidePopover(); host.showPopover(); } catch { /* geht auch ohne */ }
     void box.offsetWidth;
     box.classList.add('on');
@@ -55,6 +58,7 @@
   }
 
   addEventListener('mousemove', (e) => {
+    if (window.__flimmer && window.__flimmer.inMini && window.__flimmer.inMini()) return;
     const on = box && box.classList.contains('on');
     if (e.clientY <= 4) {
       if (!on && !edgeTimer) edgeTimer = setTimeout(() => { edgeTimer = 0; show(); }, 120);

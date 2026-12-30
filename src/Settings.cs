@@ -50,6 +50,7 @@ namespace Flimmer
 
         private static Dictionary<string, object> S => State.Obj("settings");
         internal static bool Arrows => S.Bool("arrows", true);
+        internal static bool Mini => S.Bool("mini", true);
         internal static bool PauseMusic => S.Bool("pauseMusic", true);
         internal static bool Fullscreen => S.Bool("fullscreen", true);
         internal static double Zoom => Math.Max(50, Math.Min(200, S.Num("zoom", 100))) / 100.0;

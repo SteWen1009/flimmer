@@ -11,13 +11,16 @@ namespace Flimmer
 {
     internal sealed class AppInfo
     {
-        internal string Id, Url, Nav, Player, Native;
+        internal string Id, Url, Nav, Player, Native, Go = "";
         internal bool Music, Hint;
 
         internal static AppInfo From(Dictionary<string, object> d)
         {
             var i = new AppInfo { Id = d.Str("id"), Url = d.Str("url"), Nav = d.Str("nav"), Player = d.Str("player"), Native = d.Str("native"), Music = d.Bool("music"), Hint = d.Bool("hint") };
             var ok = i.Id != "" && Uri.TryCreate(i.Url, UriKind.Absolute, out var u) && (u.Scheme == "https" || u.Scheme == "http");
+            // Suchergebnisse: nur auf der Seite des Dienstes selbst
+            var go = d.Str("go");
+            if (ok && go != "" && Uri.TryCreate(go, UriKind.Absolute, out var g) && g.Scheme == "https" && AppView.SameSite(g.Host, new Uri(i.Url).Host)) i.Go = go;
             return ok ? i : null;
         }
     }
@@ -37,6 +40,12 @@ namespace Flimmer
         internal string Title { get; private set; } = "";
         internal string Artist { get; private set; } = "";
         internal string Art { get; private set; } = "";
+        /// <summary>Stelle im Lied oder Video, rechnet seit der letzten Meldung der Seite weiter.</summary>
+        internal double Position => position + (Playing ? (DateTime.UtcNow - positionAt).TotalSeconds : 0);
+        private double position;
+        private DateTime positionAt = DateTime.UtcNow;
+        internal int Duration { get; private set; }
+        internal bool Seek { get; private set; }
         internal int HttpStatus { get; private set; }
         internal string NavError { get; private set; } = "";
         private DateTime lastCommand = DateTime.MinValue;
@@ -48,9 +57,11 @@ namespace Flimmer
         internal Action Changed;
         internal Action<string> Failed;
         internal Action AudioStarted;
+        internal Action MusicStarted;
+        private readonly List<CoreWebView2Frame> frames = new List<CoreWebView2Frame>();
         internal Action<Dictionary<string, object>> Command;
 
-        private readonly TaskCompletionSource<bool> ready = new TaskCompletionSource<bool>();
+        private TaskCompletionSource<bool> ready = new TaskCompletionSource<bool>();
         internal Task Ready => ready.Task;
         private Control host;
         private string navScript;
@@ -63,7 +74,7 @@ namespace Flimmer
             await CreateAsync(parent);
             if (Disposed) return;
 
-            await Core.AddScriptToExecuteOnDocumentCreatedAsync(Resources.Text("inject/media.js"));
+            await Core.AddScriptToExecuteOnDocumentCreatedAsync(Resources.Text("inject/media.js").Replace("/*PLAYER*/", PlayerPath));
             await Core.AddScriptToExecuteOnDocumentCreatedAsync(Resources.Text("inject/leave.js"));
             if (IsTv)
             {
@@ -104,8 +115,39 @@ namespace Flimmer
                 Log.Write(Info.Id + ": " + e.ProcessFailedKind + " " + e.Reason);
                 if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) Failed?.Invoke("ist abgestürzt. Öffne es einfach nochmal.");
             };
-            Core.Navigate(Info.Url);
+            Core.FrameCreated += (s, e) =>
+            {
+                frames.Add(e.Frame);
+                e.Frame.Destroyed += (x, y) => frames.Remove((CoreWebView2Frame)x);
+            };
+            Core.Navigate(Info.Go != "" ? Info.Go : Info.Url);
         }
+
+        /// <summary>Führt ein Skript mit Rückgabewert aus. Zählt als Klick, sonst erlaubt der Browser kein Vollbild.</summary>
+        private async Task<bool> AskAsync(string script)
+        {
+            if (Core == null || Disposed) return false;
+            var r = Json.Read(await Core.CallDevToolsProtocolMethodAsync("Runtime.evaluate", Json.Write(new Dictionary<string, object>
+            {
+                ["expression"] = script, ["userGesture"] = true, ["awaitPromise"] = true, ["returnByValue"] = true,
+            })));
+            return r.Obj("result").Bool("value");
+        }
+
+        internal Task<bool> CanMiniAsync() => AskAsync("!!(window.__flimmer&&window.__flimmer.canMini())");
+        internal Task<bool> MiniAsync(bool on) => AskAsync("window.__flimmer?window.__flimmer.mini(" + (on ? "true" : "false") + "):false");
+
+        /// <summary>Öffnet eine andere Seite der laufenden App, bei Spotify ohne die Musik zu unterbrechen.</summary>
+        internal async Task GoAsync(string url)
+        {
+            if (Info.Id == "spotify" && Core.Source.StartsWith("https://open.spotify.com/", StringComparison.Ordinal)
+                && await AskAsync("window.__flimmer?window.__flimmer.route(" + Json.Write(new Uri(url).PathAndQuery) + "):false")) return;
+            ready = new TaskCompletionSource<bool>();
+            Core.Navigate(url);
+            await Task.WhenAny(ready.Task, Task.Delay(7000));
+        }
+
+        private string PlayerPath => Info.Player.Replace("\\", "").Replace("'", "");
 
         internal async Task ApplyArrowsAsync()
         {
@@ -114,8 +156,7 @@ namespace Flimmer
             navScript = null;
             await Core.ExecuteScriptAsync("window.__flimmerNavOff=" + (Settings.Arrows ? "false" : "true"));
             if (!Settings.Arrows) return;
-            var player = Info.Player.Replace("\\", "").Replace("'", "");
-            navScript = await Core.AddScriptToExecuteOnDocumentCreatedAsync(Resources.Text("inject/nav.js").Replace("/*PLAYER*/", player));
+            navScript = await Core.AddScriptToExecuteOnDocumentCreatedAsync(Resources.Text("inject/nav.js").Replace("/*PLAYER*/", PlayerPath));
         }
 
         private void Receive(Dictionary<string, object> m)
@@ -125,17 +166,26 @@ namespace Flimmer
                 case "media":
                     if (Info.Music && Playing && !m.Bool("playing") && (DateTime.UtcNow - lastCommand).TotalSeconds > 5 && inBackground)
                         Log.Write(Info.Id + " hat pausiert, ohne dass Flimmer es wollte. Sichtbar: " + Controller.IsVisible);
+                    var started = Info.Music && !Playing && m.Bool("playing");
                     Playing = m.Bool("playing");
+                    position = Math.Max(0, m.Num("pos", 0));
+                    positionAt = DateTime.UtcNow;
+                    Duration = (int)Math.Max(0, Math.Min(360000, m.Num("dur", 0)));
+                    Seek = m.Bool("seek");
                     Title = Cut(m.Str("title"), 200);
                     Artist = Cut(m.Str("artist"), 200);
                     Art = m.Str("art").StartsWith("https://", StringComparison.Ordinal) ? Cut(m.Str("art"), 1000) : "";
                     Changed?.Invoke();
+                    if (started) MusicStarted?.Invoke();
                     break;
                 case "editing": Editing = m.Bool("on"); break;
                 case "back":
                 case "goHome":
                 case "closeMe":
                 case "menu":
+                case "miniOpen":
+                case "miniClose":
+                case "miniLost":
                 case "sound":
                 case "pad": Command?.Invoke(m); break;
             }
@@ -202,7 +252,7 @@ namespace Flimmer
             if (Panel.Visible) Focus();
         }
 
-        private static bool SameSite(string a, string b)
+        internal static bool SameSite(string a, string b)
         {
             string Tail(string h) => string.Join(".", h.Split('.').Reverse().Take(2).Reverse());
             return string.Equals(Tail(a), Tail(b), StringComparison.OrdinalIgnoreCase);
@@ -211,7 +261,7 @@ namespace Flimmer
         internal void Media(string cmd)
         {
             if (Core == null || Disposed) return;
-            if (cmd != "play" && cmd != "pause" && cmd != "nexttrack" && cmd != "previoustrack") return;
+            if (Array.IndexOf(new[] { "play", "pause", "nexttrack", "previoustrack", "seekbackward", "seekforward" }, cmd) < 0) return;
             lastCommand = DateTime.UtcNow;
             Core.ExecuteScriptAsync("window.__flimmer&&window.__flimmer.cmd('" + cmd + "')");
         }
@@ -241,7 +291,13 @@ namespace Flimmer
             inBackground = true;
             try
             {
-                if (!Info.Music) await Core.ExecuteScriptAsync("window.__flimmer&&window.__flimmer.leave()");
+                if (!Info.Music)
+                {
+                    await Core.ExecuteScriptAsync("window.__flimmer&&window.__flimmer.leave()");
+                    // Manche Mediatheken stecken ihren Player in einen Rahmen, der anhalten muss
+                    foreach (var f in frames.ToArray())
+                        if (f.IsDestroyed() == 0) await f.ExecuteScriptAsync("document.querySelectorAll('video,audio').forEach(m=>m.pause())");
+                }
                 if (Disposed) return;
                 if (!Info.Music) Core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Low;
             }

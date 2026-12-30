@@ -17,7 +17,9 @@ Windows zeigt beim ersten Start eventuell „Der Computer wurde durch Windows ge
 | F1 | | Schnellmenü |
 | F2 oder Pos1 | | zum Startbildschirm, die App bleibt offen |
 | F4 | offene App schließen | App schließen und zum Startbildschirm |
-| M / Rechtsklick | Optionen | |
+| Buchstaben | Suche starten | |
+| Leertaste | Wiedergabe pausieren / fortsetzen | gehört der App |
+| F3 / Rechtsklick | Optionen | |
 | F5 | | neu laden |
 | F11 | Vollbild oder Fenster | Vollbild oder Fenster |
 

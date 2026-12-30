@@ -3,6 +3,7 @@
 (() => {
   if (window.top !== window || window.__flimmer) return;
   const post = (m) => { try { window.chrome.webview.postMessage(m); } catch { /* ohne Flimmer */ } };
+  const PLAYER = '/*PLAYER*/';
   const handlers = Object.create(null);
   const elements = new Set();
 
@@ -12,6 +13,15 @@
     ms.setActionHandler = (action, fn) => {
       if (fn) handlers[action] = fn; else delete handlers[action];
       return original(action, fn);
+    };
+  }
+  // Wo im Lied wir sind, sagen viele Musikseiten nur dem Browser.
+  let position = null;
+  if (ms && ms.setPositionState) {
+    const original = ms.setPositionState.bind(ms);
+    ms.setPositionState = (s) => {
+      position = s && s.duration > 0 && isFinite(s.duration) ? { d: s.duration, p: s.position || 0, r: s.playbackRate || 1, at: performance.now() } : null;
+      return s === undefined ? original() : original(s);
     };
   }
 
@@ -33,22 +43,63 @@
     return false;
   };
 
-  let last = '';
+  // Das große Video der Seite, nicht irgendeine Vorschau
+  function bigVideo() {
+    let best = null, size = innerWidth * innerHeight * 0.12;
+    for (const v of media()) {
+      if (v.tagName !== 'VIDEO' || !v.isConnected || v.readyState < 2) continue;
+      const r = v.getBoundingClientRect();
+      const s = r.width * r.height * (v.paused ? 0.5 : 1);
+      if (s > size) { size = s; best = v; }
+    }
+    return best;
+  }
+
+  function progress(playing) {
+    const now = performance.now();
+    if (position) {
+      if (playing) position.p = Math.min(position.d, position.p + (now - position.at) / 1000 * position.r);
+      position.at = now;
+      return { pos: position.p, dur: position.d };
+    }
+    const m = miniVideo || bigVideo() || [...media()].find((x) => !x.paused) || [...media()].find((x) => x.currentTime > 0);
+    return m && m.duration > 0 && isFinite(m.duration) ? { pos: m.currentTime, dur: m.duration } : { pos: 0, dur: 0 };
+  }
+
+  // Netflix bricht ab, wenn man sein Video direkt verschiebt
+  const canSeek = (dur) => dur > 0 && !/(^|\.)netflix\.com$/.test(location.hostname);
+
+  let last = '', lastAt = 0, lastPos = 0, lastPlaying = false;
   function report() {
     const d = ms && ms.metadata;
-    const art = d && d.artwork && d.artwork.length ? d.artwork[Math.min(1, d.artwork.length - 1)].src : '';
+    const width = (a) => parseInt(String(a.sizes || '').split('x')[0], 10) || 0;
+    const art = d && d.artwork && d.artwork.length ? [...d.artwork].sort((a, b) => width(b) - width(a))[0].src : '';
+    const playing = isPlaying();
+    const { pos, dur } = progress(playing);
     const m = {
-      t: 'media', playing: isPlaying(),
+      t: 'media', playing,
       title: String((d && d.title) || '').slice(0, 200),
       artist: String((d && d.artist) || '').slice(0, 200),
       art: /^https:/.test(art) ? art.slice(0, 1000) : '',
+      seek: canSeek(dur), dur: Math.round(dur),
     };
-    const s = JSON.stringify(m);
-    if (s !== last) { last = s; post(m); }
+    // Die Position läuft in der Oberfläche von selbst weiter, gemeldet wird nur ein Sprung.
+    const s = JSON.stringify(m), now = performance.now();
+    const expected = lastPos + (lastPlaying ? (now - lastAt) / 1000 : 0);
+    if (s === last && Math.abs(pos - expected) < 2) return;
+    last = s; lastAt = now; lastPos = pos; lastPlaying = playing;
+    post({ ...m, pos: Math.round(pos * 10) / 10 });
   }
   setInterval(report, 1000);
 
   const cmd = (c) => {
+    if (c === 'seekbackward' || c === 'seekforward') {
+      const by = c === 'seekforward' ? 10 : -10, v = miniVideo || bigVideo();
+      if (v && isFinite(v.duration) && canSeek(v.duration)) v.currentTime = Math.max(0, Math.min(v.duration - 0.5, v.currentTime + by));
+      else if (handlers[c]) handlers[c]({ action: c, seekOffset: 10 });
+      setTimeout(report, 150);
+      return true;
+    }
     if (handlers[c]) { handlers[c]({ action: c }); setTimeout(report, 250); return true; }
     if (location.hostname === 'open.spotify.com') {
       const id = { play: 'playpause', pause: 'playpause', nexttrack: 'skip-forward', previoustrack: 'skip-back' }[c];
@@ -63,7 +114,90 @@
   // Beim Verlassen einer Video-App: alles anhalten, was läuft.
   const leave = () => { for (const m of media()) if (!m.paused) m.pause(); report(); };
 
-  Object.defineProperty(window, '__flimmer', { value: { cmd, leave, report, handlers }, enumerable: false });
+  // Mini-Player: Nur das Video füllt das (dann sehr kleine) Fenster, die Seite dahinter bleibt, wie sie ist.
+  let miniVideo = null, pushed = false, cover = null;
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync('video::-webkit-media-controls { display: none !important; } video { cursor: pointer !important; }');
+
+  const canMini = () => {
+    const v = bigVideo();
+    if (!v || v.paused || v.ended) return false;
+    if (PLAYER) return (location.pathname + location.hash).includes(PLAYER);
+    return !v.muted && v.duration >= 240;      // keine Trailer und Vorschauen; Livestreams sind unendlich lang
+  };
+
+  // Chromium lässt im Vollbild nur das Video selbst anklicken. Das × ist darum bloß gemalt,
+  // und die Klicks werden am Fenster abgefangen, bevor die Seite sie sieht.
+  let cross = null;
+  function buildCover() {
+    cover = document.createElement('flimmer-mini');
+    const root = cover.attachShadow({ mode: 'closed' });
+    const css = new CSSStyleSheet();
+    css.replaceSync(`
+      :host { all: initial; position: fixed; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: none; pointer-events: none; }
+      i { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; border-radius: 50%; background: #000b; color: #f0f3ee;
+        font: 400 20px/34px 'Segoe UI', sans-serif; text-align: center; opacity: 0; transition: opacity .15s linear; }
+      i.da { opacity: 1; }
+      i.an { background: #f0f3ee; color: #000; }`);
+    root.adoptedStyleSheets = [css];
+    cross = document.createElement('i');
+    cross.textContent = '×';
+    root.append(cross);
+    cover.popover = 'manual';
+  }
+  const onCross = (e) => e.clientX > innerWidth - 50 && e.clientY < 50;
+  for (const t of ['click', 'auxclick', 'dblclick', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'mousemove', 'pointermove', 'contextmenu', 'wheel']) {
+    addEventListener(t, (e) => {
+      if (!miniVideo) return;
+      e.stopImmediatePropagation();
+      if (t !== 'wheel') e.preventDefault();
+      if (t === 'mousemove' && cross) { cross.classList.add('da'); cross.classList.toggle('an', onCross(e)); }
+      if (t === 'click') post({ t: onCross(e) ? 'miniClose' : 'miniOpen' });
+    }, { capture: true, passive: t === 'wheel' });
+  }
+  document.addEventListener('mouseleave', () => { if (cross) cross.classList.remove('da', 'an'); });
+
+  async function mini(on) {
+    if (on) {
+      const v = miniVideo && miniVideo.isConnected ? miniVideo : bigVideo();
+      if (!v) return false;
+      const already = document.fullscreenElement === v;
+      try { if (!already) await v.requestFullscreen(); } catch { return false; }
+      miniVideo = v; pushed = !already;
+      const root = v.getRootNode();
+      if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+      if (!cover) buildCover();
+      (document.body || document.documentElement).append(cover);
+      try { cover.showPopover(); } catch { /* geht auch ohne */ }
+      return true;
+    }
+    if (!miniVideo) return false;
+    const root = miniVideo.getRootNode();
+    if (root.adoptedStyleSheets) root.adoptedStyleSheets = root.adoptedStyleSheets.filter((x) => x !== sheet);
+    miniVideo = null;
+    if (cover) { cover.remove(); cross.classList.remove('da', 'an'); }
+    if (pushed && document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+    return true;
+  }
+  document.addEventListener('fullscreenchange', () => {
+    // Nächste Folge, neues Videoelement: Flimmer schaltet den Mini-Player neu ein
+    if (miniVideo && !document.fullscreenElement) post({ t: 'miniLost' });
+  });
+
+  // Seitenwechsel ohne Neuladen, damit bei Spotify die Musik weiterläuft
+  const route = async (path) => {
+    const main = document.querySelector('main') || document.body, before = main.textContent.length;
+    history.pushState({}, '', path);
+    dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+    for (let i = 0; i < 15; i++) {
+      await new Promise((ok) => setTimeout(ok, 100));
+      if (location.pathname !== path) return false;
+      if ((document.querySelector('main') || document.body).textContent.length !== before) return true;
+    }
+    return false;
+  };
+
+  Object.defineProperty(window, '__flimmer', { value: { cmd, leave, report, handlers, canMini, mini, route, inMini: () => !!miniVideo }, enumerable: false });
 
   // Textfelder: dort gehören Pos1 und Rücktaste dem Schreiben.
   const editable = (n) => {

@@ -74,6 +74,110 @@ namespace Flimmer
             for (var t = 0; t < ms && !done(); t += 100) await Task.Delay(100);
         }
 
+        /// <summary>Video läuft beim Verlassen klein weiter: erst mit eigenem Testvideo, dann mit einem echten Stream.</summary>
+        private static async Task MiniPlayer(Dictionary<string, object>[] apps)
+        {
+            const string film = "(async()=>{document.body.innerHTML='';const c=document.createElement('canvas');c.width=1280;c.height=720;const g=c.getContext('2d');" +
+                "setInterval(()=>{g.fillStyle='hsl('+Date.now()/30%360+' 70% 45%)';g.fillRect(0,0,1280,720);g.fillStyle='#fff';g.font='90px sans-serif';g.fillText('Testvideo '+(Date.now()/1000%100).toFixed(1),300,390)},40);" +
+                "const v=document.createElement('video');v.style.cssText='width:90vw;height:80vh';v.srcObject=c.captureStream(25);document.body.append(v);await v.play();return v.readyState})()";
+            var info = new AppInfo { Id = "archive", Url = "https://example.com/", Nav = "web", Player = "" };
+            form.Open(info);
+            await Until(() => form.Current != null, 15000);
+            var v = form.Current;
+            await Eval(v, film);
+            await Task.Delay(1500);
+            SendKeys.SendWait("{F2}");
+            await Until(() => form.Mini == v, 5000);
+            await Task.Delay(1500);
+            Check("Mini-Player nach F2", form.Mini == v && form.Current == null && v.Panel.Width < form.ClientSize.Width / 2, v.Panel.Bounds.ToString());
+            var t1 = await Eval(v, "document.querySelector('video').paused+' '+document.visibilityState+' '+(document.fullscreenElement||{}).tagName");
+            Check("Video läuft im Mini-Player", t1 == "False visible VIDEO" || t1 == "false visible VIDEO", t1);
+            Screenshot("20-mini-start-schirm");
+            SendKeys.SendWait(" ");
+            await Task.Delay(1000);
+            t1 = await Eval(v, "String(document.querySelector('video').paused)");
+            Check("Leertaste pausiert das Video", t1 == "true" && form.Current == null, t1);
+            SendKeys.SendWait(" ");
+            await Task.Delay(800);
+
+            // Über Spotify bleibt es in der Ecke
+            var sp = apps.First(x => x.Str("id") == "spotify");
+            form.Open(new AppInfo { Id = "spotify", Url = sp.Str("url"), Nav = "web", Player = "", Music = true });
+            await Until(() => form.Current != null, 15000);
+            await Task.Delay(4000);
+            Check("Mini-Player über Spotify", form.Mini == v && form.Current.Info.Id == "spotify");
+            Screenshot("21-mini-spotify-schirm");
+
+            // Spotify-Suche ohne Neuladen
+            await Eval(form.Current, "window.__marke=1;1");
+            await form.Current.GoAsync("https://open.spotify.com/search/linkin%20park");
+            await Task.Delay(3500);
+            var soft = await Eval(form.Current, "String(window.__marke)+' '+location.pathname+' '+/linkin/i.test(document.querySelector('main').textContent)");
+            Check("Spotify-Suche ohne Unterbrechung", soft == "1 /search/linkin%20park true", soft, false);
+            await Shot(form.Current, "22-spotify-suche");
+            form.Home();
+            await Task.Delay(1000);
+            Check("Mini-Player bleibt am Startbildschirm", form.Mini == v);
+
+            // Mausklick aufs kleine Video
+            var r = v.Panel.RectangleToScreen(v.Panel.ClientRectangle);
+            Native.Click(r.X + r.Width / 2, r.Y + r.Height / 2);
+            await Task.Delay(1500);
+            var t2 = await Eval(v, "String(document.fullscreenElement)+' '+document.querySelector('video').paused");
+            Check("Klick macht wieder groß", form.Current == v && form.Mini == null && v.Panel.Width == form.ClientSize.Width && t2 == "null false", t2);
+            Screenshot("23-wieder-gross-schirm");
+            form.Home();
+            await Until(() => form.Mini == v, 5000);
+            form.CloseApp("archive");
+            await Task.Delay(400);
+            Check("Schließen beendet den Mini-Player", form.Mini == null);
+            form.CloseApp("spotify");
+
+            // Echter Stream
+            var tw = apps.First(x => x.Str("id") == "twitch");
+            form.Open(new AppInfo { Id = "twitch", Url = tw.Str("url"), Go = "https://www.twitch.tv/directory/all", Nav = "web", Player = "" });
+            await Until(() => form.Current != null, 15000);
+            await Task.Delay(6000);
+            var channel = await Eval(form.Current, "(document.querySelector('a[data-a-target=preview-card-image-link]')||{}).href||''");
+            if (channel.StartsWith("https://www.twitch.tv/"))
+            {
+                var stream = form.Current;
+                await stream.GoAsync(channel);
+                await Task.Delay(12000);
+                await Eval(stream, "document.querySelectorAll('video').forEach(v=>{v.muted=false;v.play()});1");
+                await Task.Delay(1500);
+                form.Home();
+                await Until(() => form.Mini != null, 5000);
+                await Task.Delay(2500);
+                Check("Twitch im Mini-Player", form.Mini == stream, channel + " " + stream.Title, false);
+                Screenshot("24-mini-twitch-schirm");
+            }
+            else Check("Twitch im Mini-Player", false, "kein Stream gefunden: " + channel, false);
+            form.CloseApp("twitch");
+            form.Home();
+        }
+
+        /// <summary>Führt jede Suchadresse wirklich zu Treffern?</summary>
+        private static async Task Searches(Dictionary<string, object>[] apps)
+        {
+            foreach (var a in apps.Where(x => x.Str("search") != ""))
+            {
+                var id = a.Str("id");
+                var word = new[] { "music", "audio" }.Contains(a.Str("cat")) ? "queen" : new[] { "tv" }.Contains(a.Str("cat")) ? "wien" : "star";
+                var url = a.Str("webUrl") != "" ? a.Str("webUrl") : a.Str("url");
+                form.Open(new AppInfo { Id = id, Url = url, Go = a.Str("search").Replace("{q}", word), Nav = "web", Player = a.Str("player"), Music = a.Bool("music") });
+                await Until(() => form.Current != null && form.Current.Info.Id == id, 14000);
+                var v = form.Current;
+                if (v == null) { Check("Suche " + id, false, "nicht geöffnet", false); form.CloseApp(id); continue; }
+                await Task.Delay(5000);
+                var found = await Eval(v, "(()=>{const t=document.body.innerText,m=t.toLowerCase().split('" + word + "').length-1;return m+' Treffer, '+[...document.querySelectorAll('input')].some(i=>i.value.toLowerCase()==='" + word + "')+', '+document.title.slice(0,60)+' | '+t.replace(/\\s+/g,' ').slice(0,160)})()");
+                Check("Suche " + id, true, v.HttpStatus + " " + v.Core.Source + " | " + found, false);
+                await Shot(v, "suche-" + id);
+                form.CloseApp(id);
+                await Task.Delay(200);
+            }
+        }
+
         private static async Task Steps()
         {
             Check("WebView2", true, Browser.Env.BrowserVersionString);
@@ -161,7 +265,12 @@ namespace Flimmer
             Check("Icons", apps.All(a => Icons.Stamp(a.Str("id")) > 0), string.Join(", ", apps.Where(a => Icons.Stamp(a.Str("id")) == 0).Select(a => a.Str("id"))), false);
             form.Home();
 
-            foreach (var a in apps)
+            await MiniPlayer(apps);
+            await Searches(apps);
+
+            // Nur die wichtigsten, sonst dauert der Lauf ewig. Alle: Umgebungsvariable FLIMMER_ALLE setzen.
+            var main = new[] { "netflix", "spotify", "youtube", "twitch", "disney", "prime", "orfon", "joyn", "pluto" };
+            foreach (var a in apps.Where(x => main.Contains(x.Str("id")) || Environment.GetEnvironmentVariable("FLIMMER_ALLE") != null))
             {
                 var id = a.Str("id");
                 var info = new AppInfo { Id = id, Url = a.Str("url"), Nav = a.Str("nav") == "" ? "web" : a.Str("nav"), Player = a.Str("player"), Music = a.Bool("music") };

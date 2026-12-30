@@ -18,6 +18,7 @@
   <header class="top">
     <nav id="top" aria-label="Menü">
       <button data-act="update" hidden>Update installieren</button>
+      <button data-act="search">Suche</button>
       <button data-act="settings">Einstellungen</button>
       <button data-act="quit">Beenden</button>
     </nav>
@@ -29,12 +30,12 @@
 
   <footer class="bottom">
     <div id="player" hidden>
-      <div class="art"></div>
+      <button class="art" data-media="big" aria-label="Groß anzeigen"></button>
       <div class="meta"><b></b><span></span></div>
       <div class="ctl">
-        <button data-media="previoustrack" aria-label="Voriger Titel"><svg viewBox="0 0 24 24"><path d="M6 5h2.4v14H6zM19 5.4v13.2L9.4 12z"/></svg></button>
+        <button data-media="previous" aria-label="Zurück"><svg viewBox="0 0 24 24"><path class="i-track" d="M6 5h2.4v14H6zM19 5.4v13.2L9.4 12z"/><path class="i-seek" d="M11.6 5.6v12.8L3 12zM20.6 5.6v12.8L12 12z"/></svg></button>
         <button data-media="toggle" aria-label="Wiedergabe oder Pause"><svg viewBox="0 0 24 24"><path class="i-play" d="M7 4.6v14.8L19.4 12z"/><path class="i-pause" d="M6.5 5h3.8v14H6.5zM13.7 5h3.8v14h-3.8z"/></svg></button>
-        <button data-media="nexttrack" aria-label="Nächster Titel"><svg viewBox="0 0 24 24"><path d="M15.6 5H18v14h-2.4zM5 5.4 14.6 12 5 18.6z"/></svg></button>
+        <button data-media="next" aria-label="Weiter"><svg viewBox="0 0 24 24"><path class="i-track" d="M15.6 5H18v14h-2.4zM5 5.4 14.6 12 5 18.6z"/><path class="i-seek" d="M12.4 5.6v12.8L21 12zM3.4 5.6v12.8L12 12z"/></svg></button>
       </div>
     </div>
     <p id="hints"></p>
@@ -45,6 +46,29 @@
 <section id="settings" class="view" aria-label="Einstellungen"></section>
 <section id="add" class="view" aria-label="Eigene App hinzufügen"></section>
 
+<section id="search" class="view" aria-label="Suche"></section>
+
+<section id="now" class="view" aria-label="Läuft gerade">
+  <time></time>
+  <div class="stage">
+    <div class="cover"><img alt="" hidden><img alt="" hidden></div>
+    <div class="info">
+      <h1></h1>
+      <p class="who"></p>
+      <div class="line"><i></i></div>
+      <div class="row">
+      <div class="ctl">
+        <button data-f="ctl" data-media="previous" aria-label="Zurück"><svg viewBox="0 0 24 24"><path class="i-track" d="M6 5h2.4v14H6zM19 5.4v13.2L9.4 12z"/><path class="i-seek" d="M11.6 5.6v12.8L3 12zM20.6 5.6v12.8L12 12z"/></svg></button>
+        <button data-f="ctl" data-media="toggle" aria-label="Wiedergabe oder Pause"><svg viewBox="0 0 24 24"><path class="i-play" d="M7 4.6v14.8L19.4 12z"/><path class="i-pause" d="M6.5 5h3.8v14H6.5zM13.7 5h3.8v14h-3.8z"/></svg></button>
+        <button data-f="ctl" data-media="next" aria-label="Weiter"><svg viewBox="0 0 24 24"><path class="i-track" d="M15.6 5H18v14h-2.4zM5 5.4 14.6 12 5 18.6z"/><path class="i-seek" d="M12.4 5.6v12.8L21 12zM3.4 5.6v12.8L12 12z"/></svg></button>
+      </div>
+      <button class="btn" data-f="btn" data-media="app"></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div id="pip" aria-hidden="true"></div>
 <div id="scrim"></div>
 <aside id="sheet" role="dialog" aria-modal="true" hidden></aside>
 

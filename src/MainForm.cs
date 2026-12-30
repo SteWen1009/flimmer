@@ -18,6 +18,8 @@ namespace Flimmer
         private readonly string testDir;
         private ExternalApp external;
         private AppView current;
+        private AppView mini;            // Video, das klein weiterläuft
+        private RectangleF miniSlot;     // Platz dafür am Startbildschirm, in Seitenpixeln
         private string opening;
         private bool barOpen, barReady, fullscreen, videoFullscreen;
         private Rectangle windowBounds;
@@ -51,6 +53,7 @@ namespace Flimmer
         internal AppView Current => current;
         internal IReadOnlyDictionary<string, AppView> Apps => apps;
         internal bool BarOpen => barOpen;
+        internal AppView Mini => mini;
 
         protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Native.DarkTitle(Handle); }
 
@@ -99,7 +102,12 @@ namespace Flimmer
                 case "ready": Init(); break;
                 case "save": Save(m.Obj("state")); break;
                 case "open": var info = AppInfo.From(m.Obj("app") ?? new Dictionary<string, object>()); if (info != null) { if (info.Native != "") OpenExternal(info); else Open(info); } break;
-                case "cancelOpen": opening = null; break;
+                case "cancelOpen": opening = null; PlaceMini(); break;
+                case "openMini": if (mini != null) Show(mini); break;
+                case "slot":
+                    miniSlot = new RectangleF((float)m.Num("x", 0), (float)m.Num("y", 0), (float)m.Num("w", 0), (float)m.Num("h", 0));
+                    PlaceMini();
+                    break;
                 case "media": if (apps.TryGetValue(m.Str("id"), out var a)) a.Media(m.Str("cmd")); break;
                 case "closeApp": CloseApp(m.Str("id")); break;
                 case "quit": Close(); break;
@@ -162,9 +170,9 @@ namespace Flimmer
 
         private void Broadcast()
         {
-            var list = apps.Values.Select(v => new { id = v.Info.Id, playing = v.Playing, title = v.Title, artist = v.Artist, art = v.Art }).ToList();
-            if (external != null) list.Add(new { id = external.Id, playing = false, title = "", artist = "", art = "" });
-            shell.Send(new { t = "running", apps = list });
+            var list = apps.Values.Select(v => new { id = v.Info.Id, playing = v.Playing, title = v.Title, artist = v.Artist, art = v.Art, pos = v.Position, dur = v.Duration, seek = v.Seek }).ToList();
+            if (external != null) list.Add(new { id = external.Id, playing = false, title = "", artist = "", art = "", pos = 0.0, dur = 0, seek = false });
+            shell.Send(new { t = "running", apps = list, mini = mini?.Info.Id });
             if (barOpen) SendBar(false);
         }
 
@@ -183,6 +191,7 @@ namespace Flimmer
         {
             opening = info.Id;
             var watch = Stopwatch.StartNew();
+            mini?.Panel.SendToBack();      // sonst läge es über der Öffnen-Animation
             try
             {
                 if (apps.TryGetValue(info.Id, out var view) && view.Info.Url != info.Url) { CloseApp(info.Id); view = null; }
@@ -195,13 +204,15 @@ namespace Flimmer
                     v.Changed = Broadcast;
                     v.Command = m => AppCommand(v, m);
                     v.Failed = text => { var home = current == v || opening == v.Info.Id; CloseApp(v.Info.Id, false); if (home) Home(v.Info.Id, text); };
-                    v.AudioStarted = () => { if (current == v && !v.Info.Music && Settings.PauseMusic) PauseMusic(); };
+                    v.MusicStarted = () => { if (mini != null && Settings.PauseMusic) StopMini(); };
+                    v.AudioStarted = () => { if ((current == v || mini == v) && !v.Info.Music && Settings.PauseMusic) PauseMusic(); };
                     await v.StartAsync(this);
                     if (v.Disposed) return;
                     v.Core.ContainsFullScreenElementChanged += (s, e) => { if (current == v) VideoFullscreen(v.Core.ContainsFullScreenElement); };
                     Broadcast();
                     await Task.WhenAny(v.Ready, Task.Delay(9000));
                 }
+                else if (info.Go != "") await view.GoAsync(info.Go);
                 // Der wachsenden Kachel Zeit geben, sonst reißt die Animation ab.
                 var rest = 460 - (int)watch.ElapsedMilliseconds;
                 if (rest > 0) await Task.Delay(rest);
@@ -243,6 +254,7 @@ namespace Flimmer
                 external = app;
                 app.Ended = () => { if (external != app) return; external = null; Broadcast(); ToFront(); };
                 opening = null;
+                StopMini();
                 if (Settings.PauseMusic) PauseMusic();
                 shell.Send(new { t = "home", id = info.Id, silent = true });
                 Broadcast();
@@ -266,8 +278,18 @@ namespace Flimmer
             opening = null;
             if (current != null && current != view) current.Leave();
             current = view;
+            if (mini == view)
+            {
+                mini = null;
+                view.Panel.Region = null;
+                Arrange();
+                Run(Grow(view));
+                Broadcast();
+            }
+            else if (!view.Info.Music) StopMini();
             view.Enter();
             HideBar();
+            PlaceMini();
             shell.Visible = false;
             shell.Send(new { t = "shown", id = view.Info.Id });
             view.Focus();
@@ -275,7 +297,87 @@ namespace Flimmer
             Icons.FromPage(view.Info.Id, view.Core, SendIcon);
         }
 
-        internal void Home(string id = null, string error = null)
+        // Mini-Player -----------------------------------------------------------------------
+
+        private async Task Grow(AppView view)
+        {
+            await view.MiniAsync(false);
+            // War das Video vorher im Vollbild, ist es das jetzt wieder
+            if (current == view && !view.Disposed) VideoFullscreen(view.Core.ContainsFullScreenElement);
+        }
+
+        /// <summary>Läuft in der verlassenen App ein Video, spielt es klein weiter, sonst hält sie an.</summary>
+        private async void Shrink(AppView v)
+        {
+            try
+            {
+                if (await v.CanMiniAsync() && current == null && await v.MiniAsync(true))
+                {
+                    if (v.Disposed) return;
+                    if (current == null || current.Info.Music)
+                    {
+                        if (mini != null && mini != v) StopMini();
+                        mini = v;
+                        Broadcast();
+                        PlaceMini();
+                        return;
+                    }
+                    await v.MiniAsync(false);
+                }
+            }
+            catch (Exception e) { Log.Write(e); }
+            if (current != v && !v.Disposed) v.Leave();
+        }
+
+        private void StopMini()
+        {
+            var v = mini;
+            if (v == null) return;
+            mini = null;
+            v.Panel.Region = null;
+            v.Panel.SendToBack();
+            Arrange();
+            Run(v.MiniAsync(false));
+            v.Leave();
+            Broadcast();
+        }
+
+        private void PlaceMini()
+        {
+            if (mini == null) return;
+            var k = (float)(shell.Controller?.RasterizationScale ?? 1);
+            Rectangle r;
+            if (current == null)
+            {
+                if (opening != null || miniSlot.Width < 20) { mini.Panel.SendToBack(); return; }
+                r = Rectangle.Round(new RectangleF(miniSlot.X * k, miniSlot.Y * k, miniSlot.Width * k, miniSlot.Height * k));
+            }
+            else
+            {
+                // Über Spotify und Co.: unten rechts, aber nicht auf deren Bedienleiste
+                var w = (int)Math.Min(ClientSize.Width * 0.46f, Math.Max(260 * k, Math.Min(440 * k, ClientSize.Width * 0.2f)));
+                var below = barOpen ? bar.Panel.Height + (int)(16 * k) : (int)(112 * k);
+                r = new Rectangle(ClientSize.Width - w - (int)(24 * k), ClientSize.Height - w * 9 / 16 - below, w, w * 9 / 16);
+            }
+            if (mini.Panel.Bounds != r || mini.Panel.Region == null)
+            {
+                mini.Panel.Bounds = r;
+                using (var path = new System.Drawing.Drawing2D.GraphicsPath())
+                {
+                    var d = (int)(20 * k);
+                    path.AddArc(0, 0, d, d, 180, 90);
+                    path.AddArc(r.Width - d, 0, d, d, 270, 90);
+                    path.AddArc(r.Width - d, r.Height - d, d, d, 0, 90);
+                    path.AddArc(0, r.Height - d, d, d, 90, 90);
+                    path.CloseFigure();
+                    mini.Panel.Region = new Region(path);
+                }
+            }
+            mini.Panel.BringToFront();
+            if (barOpen) bar.Panel.BringToFront();
+        }
+
+        internal void Home(string id = null, string error = null, bool keepVideo = true)
         {
             var from = current;
             id = id ?? from?.Info.Id;
@@ -284,10 +386,14 @@ namespace Flimmer
             shell.Visible = true;
             shell.Panel.BringToFront();
             current = null;
-            if (from != null) from.Leave();
+            if (from != null)
+            {
+                if (keepVideo && error == null && !from.Info.Music && Settings.Mini) Shrink(from); else from.Leave();
+            }
             VideoFullscreen(false);
             shell.Send(new { t = "home", id, message = error });
             shell.Focus();
+            PlaceMini();
         }
 
         internal void CloseApp(string id, bool goHome = true)
@@ -295,7 +401,8 @@ namespace Flimmer
             if (external != null && external.Id == id) { external.Close(); return; }
             if (!apps.TryGetValue(id, out var v)) return;
             var wasCurrent = current == v;
-            if (wasCurrent && goHome) Home(id);
+            if (mini == v) mini = null;
+            if (wasCurrent && goHome) Home(id, null, false);
             if (current == v) current = null;
             apps.Remove(id);
             v.Dispose();
@@ -320,6 +427,16 @@ namespace Flimmer
         private void AppCommand(AppView v, Dictionary<string, object> m)
         {
             if (m.Str("t") == "sound") { if (current == v) shell.Send(new { t = "sound", name = m.Str("name"), arg = m.Num("arg", 0.5) }); return; }
+            if (mini == v)
+            {
+                switch (m.Str("t"))
+                {
+                    case "miniOpen": Show(v); break;
+                    case "miniClose": StopMini(); if (current != null) current.Focus(); else shell.Focus(); break;
+                    case "miniLost": Run(Again(v)); break;
+                }
+                return;
+            }
             if (current != v) return;
             switch (m.Str("t"))
             {
@@ -335,6 +452,18 @@ namespace Flimmer
                     else v.PressKey(key);
                     break;
             }
+        }
+
+        /// <summary>Hat die Seite das Video ausgetauscht (nächste Folge), den Mini-Player neu einschalten.</summary>
+        private async Task Again(AppView v)
+        {
+            for (var i = 0; i < 8; i++)
+            {
+                await Task.Delay(700);
+                if (mini != v || v.Disposed) return;
+                if (await v.MiniAsync(true)) return;
+            }
+            if (mini == v) StopMini();
         }
 
         /// <summary>Zurück heißt: Vollbild verlassen, sonst eine Seite zurück, sonst zum Startbildschirm.</summary>
@@ -358,6 +487,7 @@ namespace Flimmer
             bar.Panel.Visible = true;
             bar.Visible = true;
             bar.Panel.BringToFront();
+            PlaceMini();
             bar.Focus();
         }
 
@@ -367,6 +497,7 @@ namespace Flimmer
             barOpen = false;
             bar.Panel.Visible = false;
             SendBar(false);
+            PlaceMini();
         }
 
         private void BarMessage(Dictionary<string, object> m)
@@ -459,11 +590,12 @@ namespace Flimmer
         {
             var size = ClientSize;
             if (size.Width < 1 || size.Height < 1) return;
-            foreach (var p in new WebPane[] { shell }.Concat(apps.Values)) p.Panel.Bounds = new Rectangle(Point.Empty, size);
+            foreach (var p in new WebPane[] { shell }.Concat(apps.Values)) if (p != mini) p.Panel.Bounds = new Rectangle(Point.Empty, size);
             // Das Schnellmenü meldet, wie hoch es bei dieser Fensterbreite sein muss.
             var scale = bar.Controller?.RasterizationScale ?? 1;
             var h = Math.Min(size.Height * 2 / 3, Math.Max(barHeight == 0 ? size.Width / 10 : 0, (int)Math.Ceiling(barHeight * scale)));
             bar.Panel.Bounds = new Rectangle(0, size.Height - h, size.Width, h);
+            if (mini != null && current != null) PlaceMini();
         }
 
         protected override void OnResize(EventArgs e)

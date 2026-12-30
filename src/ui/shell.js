@@ -4,6 +4,7 @@ import { play, configureSound } from './sound.js';
 import { ARROWS, nearest, throttle } from './focus.js';
 import { startPad } from './pad.js';
 import { loadLogo, putLogo } from './logo.js';
+import { loadCover, colorOf } from './cover.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -19,17 +20,18 @@ const DEFAULTS = {
   opened: 0,               // wie oft schon etwas geöffnet wurde (für den Tasten-Hinweis)
   settings: {
     sound: true, volume: 60, youtubeView: 'web', appleTv: 'app', arrows: true, pauseMusic: true,
-    zoom: 100, fullscreen: true,
+    zoom: 100, fullscreen: true, mini: true,
   },
 };
 let state = structuredClone(DEFAULTS);
 let env = { version: '', screens: 1, autostart: false, fullscreen: true };
-let running = [];          // [{ id, playing, title, artist, art }]
+let running = [];          // [{ id, playing, title, artist, art, pos, dur, seek }]
+let miniId = null;         // App, deren Video gerade klein weiterläuft
 let view = 'home';
 let zone = 'row';          // row | top | player
 let index = 0;
 let topIndex = 0;
-let ctlIndex = 1;
+let ctlIndex = 2;          // 0 Cover, dann die Tasten daneben
 let sheet = null;
 let opening = null;
 let note = null;
@@ -147,6 +149,8 @@ function light(color) {
   lights[lamp].classList.add('on');
 }
 
+const ctlButtons = () => $$('#player button:not([hidden])');
+const toggleIndex = () => ctlButtons().findIndex((n) => n.dataset.media === 'toggle');
 const topButtons = () => $$('#top button:not([hidden])');
 
 function current() { return rowApps()[index]; }
@@ -159,7 +163,7 @@ function paintHome() {
     if (n.classList.contains('lit') !== lit) n.classList.toggle('lit', lit);
   });
   topButtons().forEach((n, i) => n.classList.toggle('f', zone === 'top' && i === topIndex));
-  $$('#player .ctl button').forEach((n, i) => n.classList.toggle('f', zone === 'player' && i === ctlIndex));
+  ctlButtons().forEach((n, i) => n.classList.toggle('f', zone === 'player' && i === ctlIndex));
   layoutRow();
   light(current().light);
 
@@ -173,29 +177,57 @@ function paintHome() {
   $('#hints').className = 'keys';
   $('#hints').replaceChildren(zone !== 'row' ? '' : app === MORE
     ? keys(['Enter', 'Öffnen'])
-    : keys(['Enter', run ? 'Weiter' : 'Öffnen'], ['M', 'Optionen']));
+    : keys(['Enter', run ? 'Weiter' : 'Öffnen'], ['F3', 'Optionen'], ['A–Z', 'Suchen'], ...spaceHint()));
 
   if (view === 'home' && !sheet && !opening) {
     const t = zone === 'row' ? $$('#row .tube')[index]
-      : zone === 'top' ? topButtons()[topIndex] : $$('#player .ctl button')[ctlIndex];
+      : zone === 'top' ? topButtons()[topIndex] : ctlButtons()[ctlIndex];
     t && t.focus({ preventScroll: true });
   }
 }
 
+// Was unten links steht: das klein weiterlaufende Video, sonst die Musik.
 const nowPlaying = () => {
-  const withTitle = running.filter((r) => r.title && find(r.id) && find(r.id).music);
-  return withTitle.find((r) => r.playing) || withTitle[0] || null;
+  const video = miniId && running.find((r) => r.id === miniId);
+  if (video && find(miniId)) return video;
+  const music = running.filter((r) => r.title && find(r.id) && find(r.id).music);
+  return music.find((r) => r.playing) || music[0] || null;
 };
+const isVideo = (now) => !!now && now.id === miniId;
+const spaceHint = () => { const now = nowPlaying(); return now ? [['Leertaste', now.playing ? 'Pause' : 'Weiter']] : []; };
+const safeArt = (now) => (/^https:\/\/[^"\\)]+$/.test(now.art || '') ? now.art : '');
 
 function paintPlayer() {
   const now = nowPlaying();
   const p = $('#player');
   p.hidden = !now;
-  if (!now) { if (zone === 'player') zone = 'row'; return; }
-  $('b', p).textContent = now.title;
-  $('span', p).textContent = now.artist || find(now.id).name;
-  $('.art', p).style.backgroundImage = /^https:\/\/[^"\\)]+$/.test(now.art || '') ? `url("${now.art}")` : '';
+  if (!now) { if (zone === 'player') zone = 'row'; sendSlot(); return; }
+  const app = find(now.id), video = isVideo(now);
+  const title = now.title || app.name;
+  $('b', p).textContent = title;
+  $('span', p).textContent = now.artist || (title === app.name ? '' : app.name);
+  p.classList.toggle('video', video);
   p.classList.toggle('playing', !!now.playing);
+  const art = $('.art', p);
+  art.style.backgroundImage = !video && safeArt(now) ? `url("${now.art}")` : '';
+  art.setAttribute('aria-label', video ? `${app.name} groß anzeigen` : 'Cover groß anzeigen');
+  putLogo(art, logos.get(app.id));
+  const was = zone === 'player' && ctlButtons()[ctlIndex];
+  for (const n of $$('.ctl button', p)) n.hidden = video && !now.seek && n.dataset.media !== 'toggle';
+  if (was) ctlIndex = Math.max(0, ctlButtons().indexOf(was));
+  sendSlot();
+}
+
+// Dem Programm sagen, wo das kleine Video liegen soll.
+let slotSent = '';
+function sendSlot() {
+  requestAnimationFrame(() => {
+    const node = miniId && nowPlaying() ? (view === 'home' ? $('#player .art') : $('#pip')) : null;
+    const r = node ? node.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+    const m = { t: 'slot', x: r.left, y: r.top, w: r.width, h: r.height };
+    const s = JSON.stringify(m);
+    if (s !== slotSent) { slotSent = s; send(m); }
+  });
 }
 
 function goZone(z, i, quiet) {
@@ -217,7 +249,7 @@ function moveHome(dir) {
     if (dir === 'left') return index > 0 ? goZone('row', index - 1) : play('edge');
     if (dir === 'right') return index < last ? goZone('row', index + 1) : play('edge');
     if (dir === 'up') return goZone('top', topIndex);
-    return $('#player').hidden ? play('edge') : goZone('player', 1);
+    return $('#player').hidden ? play('edge') : goZone('player', toggleIndex());
   }
   if (zone === 'top') {
     if (dir === 'left') return topIndex > 0 ? goZone('top', topIndex - 1) : play('edge');
@@ -225,19 +257,20 @@ function moveHome(dir) {
     return dir === 'down' ? goZone('row', index) : play('edge');
   }
   if (dir === 'left') return ctlIndex > 0 ? goZone('player', ctlIndex - 1) : play('edge');
-  if (dir === 'right') return ctlIndex < 2 ? goZone('player', ctlIndex + 1) : play('edge');
+  if (dir === 'right') return ctlIndex < ctlButtons().length - 1 ? goZone('player', ctlIndex + 1) : play('edge');
   return dir === 'up' ? goZone('row', index) : play('edge');
 }
 
 function activate() {
   if (zone === 'top') return act(topButtons()[topIndex].dataset.act);
-  if (zone === 'player') return media($$('#player .ctl button')[ctlIndex].dataset.media);
+  if (zone === 'player') return media(ctlButtons()[ctlIndex].dataset.media);
   const app = current();
   if (app === MORE) return show('apps');
   openApp(app, $$('#row .tube')[index]);
 }
 
 function act(name) {
+  if (name === 'search') startSearch('');
   if (name === 'settings') show('settings');
   if (name === 'quit') send({ t: 'quit' });
   if (name === 'update') askUpdate();
@@ -245,16 +278,27 @@ function act(name) {
 
 function media(cmd) {
   const now = nowPlaying();
-  if (!now) return;
-  const c = cmd === 'toggle' ? (now.playing ? 'pause' : 'play') : cmd;
+  if (!now) return play('edge');
+  const video = isVideo(now);
+  if (cmd === 'big') {
+    if (!video) return show('now');
+    play('open');
+    return send({ t: 'openMini' });
+  }
+  if (cmd === 'app') return openApp(find(now.id), $('#now .cover'));
+  const c = cmd === 'toggle' ? (now.playing ? 'pause' : 'play')
+    : cmd === 'previous' ? (video ? 'seekbackward' : 'previoustrack')
+      : cmd === 'next' ? (video ? 'seekforward' : 'nexttrack') : cmd;
   play(c === 'pause' ? 'off' : 'on');
   send({ t: 'media', id: now.id, cmd: c });
 }
 
+const togglePlay = () => media('toggle');
+
 // Öffnen und Zurückkommen ----------------------------------------------------
 
-function launchInfo(app) {
-  const web = app.id === 'youtube' && state.settings.youtubeView !== 'tv';
+function launchInfo(app, go) {
+  const web = app.id === 'youtube' && (go || state.settings.youtubeView !== 'tv');
   return {
     id: app.id,
     url: web ? app.webUrl : app.url,
@@ -263,6 +307,7 @@ function launchInfo(app) {
     native: app.native && state.settings.appleTv !== 'web' ? app.native : '',
     player: app.player || '',
     hint: state.opened <= 4,
+    go: go || '',
   };
 }
 
@@ -274,7 +319,7 @@ function clipFor(node) {
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let slowTimer = 0;
 
-function openApp(app, from) {
+function openApp(app, from, go) {
   if (opening) return;
   opening = app.id;
   note = null;
@@ -291,13 +336,13 @@ function openApp(app, from) {
   s.animate([{ clipPath: clipFor(from) }, { clipPath: 'inset(0 round 0)' }],
     { duration: calm ? 1 : 360, easing: 'cubic-bezier(.3,.7,.1,1)' });
   for (const n of [$('h1', s), $('.mark', s)]) n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: calm ? 1 : 300, delay: calm ? 0 : 60, fill: 'backwards' });
-  if (!isRunning(app.id)) requestAnimationFrame(() => s.classList.add('wait'));
+  if (!isRunning(app.id) || go) requestAnimationFrame(() => s.classList.add('wait'));
   clearTimeout(slowTimer);
   slowTimer = setTimeout(() => {
     $('p', s).textContent = 'Lädt noch. Mit Esc kommst du zurück.';
     s.classList.add('slow');
   }, 3500);
-  send({ t: 'open', app: launchInfo(app) });
+  send({ t: 'open', app: launchInfo(app, go) });
 }
 
 function closeSplash(id) {
@@ -336,7 +381,7 @@ function pick(node, quiet) {
   spots().forEach((n) => n.classList.remove('f', 'lit'));
   spot = node;
   node.classList.add(node.dataset.f === 'tube' ? 'lit' : 'f');
-  node.focus({ preventScroll: true });
+  if (view !== 'search' || sheet) node.focus({ preventScroll: true });   // beim Suchen bleibt der Cursor im Textfeld
   const sc = node.closest('.scroll');
   if (sc) {
     const r = node.getBoundingClientRect();
@@ -368,8 +413,9 @@ function show(name, quiet) {
     if (!quiet) play('back');
     return;
   }
-  ({ apps: buildApps, settings: buildSettings, add: buildAdd })[name]();
-  pick(spots()[0], true);
+  ({ apps: buildApps, settings: buildSettings, add: buildAdd, search: buildSearch, now: buildNow })[name]();
+  pick(name === 'now' ? $('#now [data-media=toggle]') : spots()[0], true);
+  sendSlot();
   if (!quiet) play('sheet');
 }
 
@@ -456,6 +502,7 @@ function buildSettings() {
     el('h2', {}, 'Wiedergabe'),
     choice('YouTube', 'Normale Webseite, oder die Fernseh-Ansicht wie auf der Konsole (nur fürs Breitbild)', 'youtubeView', [['web', 'Webseite'], ['tv', 'Fernseh-Ansicht']]),
     choice('Apple TV', 'Windows-App von Apple: auch gekaufte und geliehene Filme. Webseite: nur mit Abo', 'appleTv', [['app', 'Windows-App'], ['web', 'Webseite']]),
+    toggle('Mini-Player', 'Videos klein weiterlaufen lassen, wenn du zur Startseite gehst', 'mini'),
     toggle('Musik pausieren, wenn ein Video läuft', '', 'pauseMusic'),
     choice('Größe in Apps', 'Größer ist angenehmer, wenn du weiter weg sitzt', 'zoom', [[100, '100 %'], [110, '110 %'], [125, '125 %'], [150, '150 %']]),
     el('h2', {}, 'Fenster'),
@@ -564,6 +611,120 @@ function buildAdd() {
   el('p', { class: 'foot keys' }, keys(['Esc', 'Zurück'])));
 }
 
+// Suche ---------------------------------------------------------------------------
+
+const plain = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+function startSearch(text) {
+  show('search');
+  const f = $('#search input');
+  f.value = text;
+  f.focus();
+  f.setSelectionRange(text.length, text.length);
+  results();
+}
+
+function buildSearch() {
+  const f = el('input', { type: 'text', maxLength: 120, spellcheck: false, autocomplete: 'off', placeholder: 'Film, Serie, Lied oder App', 'aria-label': 'Suchen' });
+  f.addEventListener('input', results);
+  $('#search').replaceChildren(el('div', { class: 'ask' }, f), el('div', { class: 'scroll' }),
+    el('p', { class: 'foot keys' }, keys(['← →', 'Dienst wählen'], ['Enter', 'Suchen'], ['Esc', 'Zurück'])));
+  askIcons(all().filter((a) => a.search));
+  results();
+}
+
+function results() {
+  const q = $('#search input').value.trim();
+  const box = $('#search .scroll');
+  spot = null;
+  box.scrollTop = 0;
+  if (!q) {
+    box.replaceChildren(el('p', { class: 'empty' }, 'Tipp einfach los und such dir aus, wo gesucht wird.'));
+    return light(MORE.light);
+  }
+  const tile = (app, run) => {
+    const n = tube(app);
+    n.dataset.f = 'tube';
+    n.dataset.color = app.light;
+    n.addEventListener('click', () => { pick(n, true); run(n); });
+    return n;
+  };
+  const p = plain(q);
+  const hits = all().filter((a) => plain(a.name).includes(p)).sort((a, b) => plain(a.name).indexOf(p) - plain(b.name).indexOf(p)).slice(0, 6);
+  // Zuletzt benutzter Dienst zuerst, dann der Startbildschirm, dann der Rest
+  const rank = (a) => (a.id === state.searchIn ? -1 : state.pinned.includes(a.id) ? state.pinned.indexOf(a.id) : 1000);
+  const where = CATALOG.filter((a) => a.search).sort((a, b) => rank(a) - rank(b));
+  const apps = el('div', { class: 'grid' }, ...hits.map((a) => tile(a, (n) => openApp(a, n))));
+  const services = el('div', { class: 'grid' }, ...where.map((a) => tile(a, (n) => {
+    state.searchIn = a.id;
+    openApp(a, n, a.search.replace('{q}', encodeURIComponent(q)));
+  })));
+  box.replaceChildren(...(hits.length ? [el('h2', {}, 'Apps'), apps] : []), el('h2', {}, `„${q}“ suchen in`), services);
+  const named = hits.length && q.length > 1 && plain(hits[0].name).startsWith(p);
+  pick(named ? apps.firstChild : services.firstChild, true);
+}
+
+// Läuft gerade: Cover groß -----------------------------------------------------------
+
+let coverUrl = null;
+let coverTurn = 0;
+let stillTimer = 0;
+let seenAt = 0;             // wann die Positionen zuletzt gemeldet wurden
+
+function wakeNow() {
+  if (view !== 'now') return;
+  $('#now').classList.remove('still');
+  clearTimeout(stillTimer);
+  stillTimer = setTimeout(() => $('#now').classList.add('still'), 4500);
+}
+
+function placeNowLight() {
+  const r = $('#now .cover').getBoundingClientRect();
+  for (const l of $$('.light')) { l.style.setProperty('--lx', `${r.left + r.width / 2}px`); l.style.setProperty('--ly', `${r.top + r.height / 2}px`); }
+}
+
+function buildNow() {
+  coverUrl = null;
+  for (const i of $$('#now .cover img')) { i.classList.remove('on'); i.hidden = true; }
+  paintNow();
+  placeNowLight();
+  wakeNow();
+}
+
+function paintNow() {
+  const now = nowPlaying();
+  if (!now || isVideo(now)) return show('home', true);
+  const app = find(now.id), box = $('#now');
+  $('h1', box).textContent = now.title;
+  $('h1', box).classList.toggle('long', now.title.length > 34);
+  $('.who', box).textContent = now.artist || app.name;
+  $('.btn', box).textContent = `${app.name} öffnen`;
+  box.classList.toggle('playing', !!now.playing);
+  paintLine();
+  const url = safeArt(now);
+  if (url === coverUrl) return;
+  coverUrl = url;
+  const turn = ++coverTurn;
+  const old = $('#now .cover img.on'), next = $$('#now .cover img').find((i) => i !== old);
+  const done = (src, color) => {
+    if (turn !== coverTurn || view !== 'now') return;
+    if (src) { next.src = src; next.hidden = false; void next.offsetWidth; next.classList.add('on'); }
+    if (old) old.classList.remove('on');
+    light(color || app.light);
+  };
+  if (!url) return done(logos.get(app.id) && logos.get(app.id).src, null);
+  loadCover(url).then((img) => done(img.src, colorOf(img)), () => done(logos.get(app.id) && logos.get(app.id).src, null));
+}
+
+function paintLine() {
+  const now = nowPlaying(), line = $('#now .line');
+  if (!now) return;
+  const pos = now.pos + (now.playing ? (performance.now() - seenAt) / 1000 : 0);
+  line.classList.toggle('off', !(now.dur > 0));
+  line.style.setProperty('--done', now.dur > 0 ? Math.min(1, pos / now.dur).toFixed(4) : 0);
+}
+setInterval(() => { if (view === 'now') paintLine(); }, 500);
+
 // Seitenmenü ----------------------------------------------------------------
 
 function openSheet(title, text, items) {
@@ -632,6 +793,7 @@ function goBack() {
   if (opening) { const id = opening; send({ t: 'cancelOpen' }); return backHome(id); }
   if (sheet) return closeSheet();
   if (view === 'add') return show('apps');
+  if (view === 'now') { zone = 'player'; ctlIndex = 0; return show('home'); }
   if (view !== 'home') return show('home');
   if (zone !== 'row') return goZone('row', index);
   play('edge');
@@ -642,6 +804,7 @@ const pace = throttle(85);
 function key(k, repeat) {
   if (k === 'Escape' || k === 'Back') { if (!repeat) goBack(); return true; }
   if (opening || (sheet && sheet.locked)) return true;
+  if (k === 'Space') { if (!repeat) togglePlay(); return true; }
   if (ARROWS[k]) {
     if (!pace(repeat)) return true;
     if (sheet || view !== 'home') moveSpot(ARROWS[k]); else moveHome(ARROWS[k]);
@@ -655,7 +818,8 @@ function key(k, repeat) {
     return true;
   }
   if (k === 'F4' && !repeat && !sheet) {
-    const app = view === 'home' ? (zone === 'row' ? current() : null) : view === 'apps' && spot && find(spot.dataset.id);
+    const now = nowPlaying();
+    const app = view === 'home' ? (zone === 'row' ? current() : zone === 'player' && now ? find(now.id) : null) : view === 'apps' && spot && find(spot.dataset.id);
     if (app && isRunning(app.id)) { play('off'); send({ t: 'closeApp', id: app.id }); } else play('edge');
     return true;
   }
@@ -673,18 +837,27 @@ addEventListener('keydown', (e) => {
   const typing = e.target instanceof HTMLInputElement;
   let k = e.key;
   if (typing) {
-    if (k !== 'ArrowUp' && k !== 'ArrowDown' && k !== 'Enter' && k !== 'Escape' && k !== 'Tab') return;
+    const side = view === 'search' && (k === 'ArrowLeft' || k === 'ArrowRight');
+    if (view === 'search' && k === ' ' && !e.target.value) k = 'Space';
+    else if (!side && k !== 'ArrowUp' && k !== 'ArrowDown' && k !== 'Enter' && k !== 'Escape' && k !== 'Tab') return;
   } else {
-    if (k === ' ') k = 'Enter';
+    if (k === ' ') k = 'Space';
     if (k === 'Backspace') k = 'Back';
-    if (k === 'm' || k === 'M' || k === 'ContextMenu') k = 'Options';
+    if (k === 'F3' || k === 'ContextMenu') k = 'Options';
+    // Einfach lostippen: Jeder Buchstabe startet die Suche
+    if (k.length === 1 && /[\p{L}\p{N}]/u.test(k) && !sheet && !opening && ['home', 'apps', 'now', 'search'].includes(view)) {
+      e.preventDefault();
+      if (view === 'search') { const f = $('#search input'); f.focus(); f.value += k; return f.dispatchEvent(new Event('input')); }
+      return startSearch(k);
+    }
   }
   if (k === 'Tab') { e.preventDefault(); return key(e.shiftKey ? 'ArrowUp' : 'ArrowDown', e.repeat); }
   if (key(k, e.repeat)) e.preventDefault();
 }, true);
 
 $$('#top button').forEach((n) => { n.tabIndex = -1; n.addEventListener('click', () => { goZone('top', topButtons().indexOf(n), true); activate(); }); });
-$$('#player .ctl button').forEach((n, i) => { n.tabIndex = -1; n.addEventListener('click', () => { goZone('player', i, true); activate(); }); });
+$$('#player button').forEach((n) => { n.tabIndex = -1; n.addEventListener('click', () => { goZone('player', ctlButtons().indexOf(n), true); activate(); }); });
+$$('#now button').forEach((n) => { n.tabIndex = -1; n.addEventListener('click', () => { pick(n, true); media(n.dataset.media); }); });
 $('#scrim').addEventListener('click', () => closeSheet());
 addEventListener('contextmenu', (e) => e.preventDefault());
 // Maus: Rad blättert, Zurück-Taste geht zurück, Zeiger verschwindet von selbst.
@@ -703,7 +876,8 @@ addEventListener('mousemove', () => {
   clearTimeout(idle);
   idle = setTimeout(() => body.classList.add('no-cursor'), 3000);
 });
-addEventListener('resize', () => { if (view === 'home') layoutRow(); });
+addEventListener('resize', () => { if (view === 'home') layoutRow(); else if (view === 'now') placeNowLight(); sendSlot(); });
+for (const t of ['keydown', 'mousemove', 'mousedown']) addEventListener(t, wakeNow, true);
 
 startPad((k, repeat) => {
   if (k === 'Menu' || k === 'Home') return;
@@ -714,7 +888,7 @@ startPad((k, repeat) => {
 // Uhr und Rauschen --------------------------------------------------------------
 
 function tick() {
-  $('#clock').textContent = new Intl.DateTimeFormat('de-AT', { hour: '2-digit', minute: '2-digit' }).format(new Date());
+  $('#clock').textContent = $('#now time').textContent = new Intl.DateTimeFormat('de-AT', { hour: '2-digit', minute: '2-digit' }).format(new Date());
   setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
 }
 tick();
@@ -747,18 +921,22 @@ onMessage((m) => {
   }
   if (m.t === 'running') {
     running = m.apps || [];
+    miniId = m.mini || null;
+    seenAt = performance.now();
     for (const n of $$('.tube[data-id]')) n.classList.toggle('runs', isRunning(n.dataset.id));
     paintPlayer();
     if (view === 'home') paintHome();
+    if (view === 'now') paintNow();
   }
   if (m.t === 'home') backHome(m.id, m.message, m.silent);
-  if (m.t === 'shown') opening = null;
+  if (m.t === 'shown') { opening = null; if (view !== 'home') { view = 'home'; body.dataset.view = 'home'; buildRow(); } }
   if (m.t === 'icon') {
     if (m.own) ownLogo.add(m.id); else ownLogo.delete(m.id);
     if (!m.v) { logos.delete(m.id); return; }
     loadLogo(m.id, m.v, m.own).then((l) => {
       logos.set(m.id, l);
       for (const n of $$('.tube')) if (n.dataset.id === m.id) putLogo(n, l);
+      paintPlayer();
     }).catch(() => {});
   }
   if (m.t === 'update') {
