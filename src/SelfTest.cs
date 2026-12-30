@@ -86,15 +86,9 @@ namespace Flimmer
             var v = form.Current;
             await Eval(v, film);
             await Task.Delay(1500);
-            const string full = "document.querySelector('video').requestFullscreen().then(()=>'geht',e=>String(e))";
-            Check("Diagnose vorne", true, await Eval(v, "JSON.stringify({kann:window.__flimmer.canMini(),fenster:innerWidth+'x'+innerHeight,video:(r=>r.width+'x'+r.height)(document.querySelector('video').getBoundingClientRect()),bereit:document.querySelector('video').readyState,dauer:String(document.querySelector('video').duration),stumm:document.querySelector('video').muted,aktiv:navigator.userActivation.isActive,erlaubt:document.fullscreenEnabled})"), false);
-            Check("Diagnose Vollbild vorne", true, await Eval(v, full), false);
-            await Eval(v, "document.exitFullscreen().then(()=>1,()=>0)");
-            await Task.Delay(500);
             SendKeys.SendWait("{F2}");
             await Until(() => form.Mini == v, 5000);
             await Task.Delay(1500);
-            if (form.Mini != v) Check("Diagnose Vollbild hinten", true, await Eval(v, "document.querySelector('video').play().catch(()=>{}),window.__flimmer.canMini()+' '+document.visibilityState") + " " + await Eval(v, full), false);
             Check("Mini-Player nach F2", form.Mini == v && form.Current == null && v.Panel.Width < form.ClientSize.Width / 2, v.Panel.Bounds.ToString());
             var t1 = await Eval(v, "document.querySelector('video').paused+' '+document.visibilityState+' '+(document.fullscreenElement||{}).tagName");
             Check("Video läuft im Mini-Player", t1 == "False visible VIDEO" || t1 == "false visible VIDEO", t1);
@@ -105,6 +99,13 @@ namespace Flimmer
             Check("Leertaste pausiert das Video", t1 == "true" && form.Current == null, t1);
             SendKeys.SendWait(" ");
             await Task.Delay(800);
+
+            // Nächste Folge: Die Seite ersetzt ihr Videoelement
+            await Eval(v, "(async()=>{const a=document.querySelector('video'),b=document.createElement('video');b.style.cssText=a.style.cssText;b.srcObject=a.srcObject;a.replaceWith(b);await b.play();return 1})()");
+            await Task.Delay(2500);
+            t1 = await Eval(v, "(document.fullscreenElement||{}).tagName+' '+document.querySelector('video').paused");
+            Check("Mini-Player übersteht die nächste Folge", form.Mini == v && t1 == "VIDEO false", t1);
+            Check("Startbildschirm hat wieder den Fokus", form.Current == null && (await Eval(form.Shell, "String(document.hasFocus())")) == "true");
 
             // Über Spotify bleibt es in der Ecke
             var sp = apps.First(x => x.Str("id") == "spotify");

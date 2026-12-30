@@ -21,7 +21,7 @@ namespace Flimmer
         private AppView mini;            // Video, das klein weiterläuft
         private RectangleF miniSlot;     // Platz dafür am Startbildschirm, in Seitenpixeln
         private string opening;
-        private bool barOpen, barReady, fullscreen, videoFullscreen;
+        private bool leaving, barOpen, barReady, fullscreen, videoFullscreen;
         private Rectangle windowBounds;
         private Timer updateTimer;
         private int barHeight;
@@ -208,7 +208,7 @@ namespace Flimmer
                     v.AudioStarted = () => { if ((current == v || mini == v) && !v.Info.Music && Settings.PauseMusic) PauseMusic(); };
                     await v.StartAsync(this);
                     if (v.Disposed) return;
-                    v.Core.ContainsFullScreenElementChanged += (s, e) => { if (current == v) VideoFullscreen(v.Core.ContainsFullScreenElement); };
+                    v.Core.ContainsFullScreenElementChanged += (s, e) => { if (current == v && !leaving) VideoFullscreen(v.Core.ContainsFullScreenElement); };
                     Broadcast();
                     await Task.WhenAny(v.Ready, Task.Delay(9000));
                 }
@@ -306,28 +306,33 @@ namespace Flimmer
             if (current == view && !view.Disposed) VideoFullscreen(view.Core.ContainsFullScreenElement);
         }
 
-        /// <summary>Läuft in der verlassenen App ein Video, spielt es klein weiter, sonst hält sie an.</summary>
-        private async void Shrink(AppView v)
+        /// <summary>
+        /// Läuft ein Video, wird es zuerst freigestellt und spielt dann klein weiter. Die Reihenfolge ist
+        /// wichtig: WebView2 erlaubt Vollbild nur der App, die gerade vorne ist.
+        /// </summary>
+        private async void LeaveWithVideo(AppView v, string id)
         {
+            if (leaving) return;
+            leaving = true;
+            var small = false;
             try
             {
-                if (await v.CanMiniAsync() && current == null && await v.MiniAsync(true))
-                {
-                    if (v.Disposed) return;
-                    if (current == null || current.Info.Music)
-                    {
-                        if (mini != null && mini != v) StopMini();
-                        mini = v;
-                        Broadcast();
-                        PlaceMini();
-                        return;
-                    }
-                    await v.MiniAsync(false);
-                }
+                var ask = Free(v);
+                small = await Task.WhenAny(ask, Task.Delay(1200)) == ask && await ask;
             }
             catch (Exception e) { Log.Write(e); }
-            if (current != v && !v.Disposed) v.Leave();
+            finally { leaving = false; }
+            if (current != v || v.Disposed) return;
+            if (small)
+            {
+                if (mini != null && mini != v) StopMini();
+                mini = v;
+            }
+            GoHome(id, null);
+            if (small) { Broadcast(); PlaceMini(); }
         }
+
+        private static async Task<bool> Free(AppView v) => await v.CanMiniAsync() && await v.MiniAsync(true);
 
         private void StopMini()
         {
@@ -379,6 +384,12 @@ namespace Flimmer
 
         internal void Home(string id = null, string error = null, bool keepVideo = true)
         {
+            if (keepVideo && error == null && current != null && !current.Info.Music && Settings.Mini) LeaveWithVideo(current, id);
+            else GoHome(id, error);
+        }
+
+        private void GoHome(string id, string error)
+        {
             var from = current;
             id = id ?? from?.Info.Id;
             opening = null;
@@ -386,10 +397,7 @@ namespace Flimmer
             shell.Visible = true;
             shell.Panel.BringToFront();
             current = null;
-            if (from != null)
-            {
-                if (keepVideo && error == null && !from.Info.Music && Settings.Mini) Shrink(from); else from.Leave();
-            }
+            if (from != null && from != mini) from.Leave();
             VideoFullscreen(false);
             shell.Send(new { t = "home", id, message = error });
             shell.Focus();
@@ -461,7 +469,10 @@ namespace Flimmer
             {
                 await Task.Delay(700);
                 if (mini != v || v.Disposed) return;
-                if (await v.MiniAsync(true)) return;
+                v.Focus();      // ohne Fokus lehnt WebView2 das Vollbild ab
+                var again = await v.MiniAsync(true);
+                if (current != null) current.Focus(); else shell.Focus();
+                if (again) return;
             }
             if (mini == v) StopMini();
         }
