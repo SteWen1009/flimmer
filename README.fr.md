@@ -53,7 +53,8 @@ Ces deux messages apparaissent parce que Flimmer n’a pas de certificat payant.
 
 Flimmer est gratuit et je le développe sur mon temps libre. S’il vous plaît, voici comment m’aider à continuer :
 
-<a href="https://ko-fi.com/stewen1009"><img src="docs/coffee-fr.svg" alt="Offrez-moi un café" height="64"></a>
+<a href="https://ko-fi.com/stewen1009"><img src="docs/coffee-fr.svg" alt="Offrez-moi un café" height="64"></a>&nbsp;&nbsp;
+<a href="https://ko-fi.com/stewen1009"><img src="docs/ko-fi-qr.svg" alt="QR" height="120" align="middle"></a>
 
 ## Ce qu’il sait faire
 

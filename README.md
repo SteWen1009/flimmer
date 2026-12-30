@@ -53,7 +53,8 @@ Both messages appear because Flimmer has no paid certificate.
 
 Flimmer is free and I build it in my spare time. If you like it, this helps to keep it going:
 
-<a href="https://ko-fi.com/stewen1009"><img src="docs/coffee-en.svg" alt="Treat me to a coffee" height="64"></a>
+<a href="https://ko-fi.com/stewen1009"><img src="docs/coffee-en.svg" alt="Treat me to a coffee" height="64"></a>&nbsp;&nbsp;
+<a href="https://ko-fi.com/stewen1009"><img src="docs/ko-fi-qr.svg" alt="QR" height="120" align="middle"></a>
 
 ## What it does
 

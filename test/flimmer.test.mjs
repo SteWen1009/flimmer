@@ -131,6 +131,7 @@ test('Settings end with the maker and links to GitHub', async () => {
   await p.click('[data-act=settings]');
   assert.equal(await p.textContent('.credit b'), 'Created by SteWen1009');
   assert.match(await p.textContent('.credit small'), /gratis/);
+  await p.waitForFunction(() => document.querySelector('.credit figure img').naturalWidth === 624);      // code for the phone
   for (const b of await p.$$('.credit .btn')) await b.click();
   await p.click('.opt:has-text("Wunsch oder Fehler melden")');
   const links = (await p.sent('link')).map((m) => m.url);
@@ -208,6 +209,7 @@ test('Mini player: video before music, slot is reported, click makes it big', as
   assert.equal(await p.textContent('#player b'), 'Lied');
   await p.recv({ t: 'running', apps: [sp, yt], mini: 'youtube' });
   assert.equal(await p.textContent('#player b'), 'Ein Video');
+  await p.waitForFunction(() => window.__sent.filter((m) => m.t === 'slot').at(-1)?.w > 0);
   await p.waitForTimeout(80);
   const slot = (await p.sent('slot')).at(-1), box = await p.locator('#player .art').boundingBox();
   assert.ok(Math.abs(slot.w / slot.h - 16 / 9) < 0.02 && slot.w > 200, JSON.stringify(slot));

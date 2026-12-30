@@ -136,6 +136,7 @@ export default {
   "set.wishText": "What is missing, what doesn’t work? Opens GitHub in your browser",
   "credit.by": "Created by {name}",
   "credit.free": "Flimmer is free: no ads, no subscription, no account.",
+  "credit.scan": "Scan with your phone",
   "credit.coffee": "Treat me to a coffee",
   "sys.escCloses": "Esc closes",
   "sys.pickLogo": "Choose a logo",

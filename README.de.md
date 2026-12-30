@@ -53,7 +53,8 @@ Beide Meldungen kommen, weil Flimmer kein bezahltes Zertifikat hat.
 
 Flimmer ist gratis und entsteht in meiner Freizeit. Wenn es dir gefällt, hilfst du mir damit beim Weiterbauen:
 
-<a href="https://ko-fi.com/stewen1009"><img src="docs/coffee-de.svg" alt="Kaffee spendieren" height="64"></a>
+<a href="https://ko-fi.com/stewen1009"><img src="docs/coffee-de.svg" alt="Kaffee spendieren" height="64"></a>&nbsp;&nbsp;
+<a href="https://ko-fi.com/stewen1009"><img src="docs/ko-fi-qr.svg" alt="QR" height="120" align="middle"></a>
 
 ## Was es kann
 

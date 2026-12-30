@@ -136,6 +136,7 @@ export default {
   "set.wishText": "Чего не хватает, что не работает? Откроется GitHub в браузере",
   "credit.by": "Автор — {name}",
   "credit.free": "Flimmer бесплатный: без рекламы, подписки и регистрации.",
+  "credit.scan": "Сканируйте телефоном",
   "credit.coffee": "Угостите меня кофе",
   "sys.escCloses": "Esc — закрыть",
   "sys.pickLogo": "Выберите логотип",

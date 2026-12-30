@@ -561,7 +561,8 @@ function credit() {
   const link = (text, url) => el('button', { class: 'btn', tabIndex: -1, 'data-f': 'btn', on: { click(e) { pick(e.currentTarget, true); play('on'); send({ t: 'link', url }); } } }, text);
   return el('div', { class: 'credit' }, el('img', { src: 'brand/mark.png', alt: '' }),
     el('div', {}, el('b', {}, say('credit.by', { name: 'SteWen1009' })), el('small', {}, say('credit.free')),
-      el('div', { class: 'links' }, link(say('credit.coffee'), LINKS.coffee), link('GitHub', LINKS.github), link('Instagram', LINKS.instagram))));
+      el('div', { class: 'links' }, link(say('credit.coffee'), LINKS.coffee), link('GitHub', LINKS.github), link('Instagram', LINKS.instagram))),
+    el('figure', {}, el('img', { src: 'brand/ko-fi.png', alt: LINKS.coffee }), el('figcaption', {}, say('credit.scan'))));
 }
 
 function askLogout() {

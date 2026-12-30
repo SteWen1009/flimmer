@@ -53,7 +53,8 @@ English, Deutsch, Français, Español и Русский. Flimmer запуска�
 
 Flimmer бесплатный, я делаю его в свободное время. Если он вам нравится, так вы поможете мне продолжать:
 
-<a href="https://ko-fi.com/stewen1009"><img src="docs/coffee-ru.svg" alt="Угостите меня кофе" height="64"></a>
+<a href="https://ko-fi.com/stewen1009"><img src="docs/coffee-ru.svg" alt="Угостите меня кофе" height="64"></a>&nbsp;&nbsp;
+<a href="https://ko-fi.com/stewen1009"><img src="docs/ko-fi-qr.svg" alt="QR" height="120" align="middle"></a>
 
 ## Что он умеет
 
