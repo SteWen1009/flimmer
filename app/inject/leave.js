@@ -1,9 +1,9 @@
-// Der Weg zurück: Fährt die Maus an den oberen Rand, erscheinen „Startseite“ und
-// „Schließen“. Bei den ersten Malen blendet sich dort kurz ein, welche Tasten das tun.
+// The way back: when the mouse touches the top edge, "Home" and "Close" appear.
+// The first few times it also shows briefly which keys do the same.
 (() => {
   if (window.top !== window || window.__flimmerLeave) return;
   const MAC = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.flimmer);
-  const post = (m) => { try { (MAC ? window.webkit.messageHandlers.flimmer : window.chrome.webview).postMessage(m); } catch { /* ohne Flimmer */ } };
+  const post = (m) => { try { (MAC ? window.webkit.messageHandlers.flimmer : window.chrome.webview).postMessage(m); } catch { /* without Flimmer */ } };
   let host = null, box = null, hideTimer = 0, edgeTimer = 0;
 
   const CSS = `
@@ -35,17 +35,17 @@
     }
     for (const t of ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'dblclick']) box.addEventListener(t, (e) => e.stopPropagation());
     root.append(box);
-    // Als Popover liegt die Leiste auch über Videos im Vollbild.
+    // As a popover the bar also sits above fullscreen videos.
     host.popover = 'manual';
   }
 
   function show(ms) {
     if (!host) build();
-    // Im Vollbild ist nur anklickbar, was im Vollbild-Element steckt
+    // In fullscreen only things inside the fullscreen element can be clicked
     const fs = document.fullscreenElement;
     const home = fs && !/^(VIDEO|IFRAME)$/.test(fs.tagName) ? fs : document.body || document.documentElement;
     if (host.parentNode !== home) home.append(host);
-    try { if (host.matches(':popover-open')) host.hidePopover(); host.showPopover(); } catch { /* geht auch ohne */ }
+    try { if (host.matches(':popover-open')) host.hidePopover(); host.showPopover(); } catch { /* works without it, too */ }
     void box.offsetWidth;
     box.classList.add('on');
     clearTimeout(hideTimer);
@@ -55,7 +55,7 @@
     clearTimeout(hideTimer);
     if (!box || !box.classList.contains('on')) return;
     box.classList.remove('on');
-    hideTimer = setTimeout(() => { try { host.hidePopover(); } catch { /* war nicht offen */ } }, 220);
+    hideTimer = setTimeout(() => { try { host.hidePopover(); } catch { /* was not open */ } }, 220);
   }
 
   addEventListener('mousemove', (e) => {

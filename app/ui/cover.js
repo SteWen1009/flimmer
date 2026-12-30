@@ -1,6 +1,6 @@
-// Cover groß und in seiner Farbe: holt die schärfere Fassung und die Lichtfarbe.
+// The big cover and its colour: fetches the sharper version and the light colour.
 
-// Viele Dienste nennen nur das kleine Cover, das große liegt unter derselben Adresse.
+// Many services name only the small cover, the big one has the same address.
 export function sharper(url) {
   return url
     .replace(/(i\.scdn\.co\/image\/ab67616d)0000(?:1e02|4851)/, '$10000b273')
@@ -16,11 +16,11 @@ export function loadCover(url) {
     img.onerror = () => no(new Error('Cover fehlt'));
     img.src = src;
   });
-  // Mit Freigabe lässt sich die Farbe lesen, ohne sie wenigstens das Bild zeigen.
+  // With permission the colour can be read, without it at least show the picture.
   return one(sharper(url), true).catch(() => one(url, true)).catch(() => one(sharper(url), false)).catch(() => one(url, false));
 }
 
-// Lichtfarbe: der kräftigste Farbton des Covers, nicht die Mischung aus allen (die wird braun).
+// Light colour: the strongest hue of the cover, not a mix of all of them (that turns brown).
 export function colorOf(img) {
   try {
     const n = 48, c = document.createElement('canvas');
@@ -32,14 +32,14 @@ export function colorOf(img) {
 }
 
 export function strongest(px) {
-  const BINS = 24;                       // je 15 Grad auf dem Farbkreis
+  const BINS = 24;                       // 15 degrees of the colour wheel each
   const bins = Array.from({ length: BINS }, () => [0, 0, 0, 0]);
   let vivid = 0, light = 0, count = 0;
   for (let i = 0; i < px.length; i += 4) {
     const r = px[i], gr = px[i + 1], b = px[i + 2];
     const max = Math.max(r, gr, b), min = Math.min(r, gr, b), d = max - min;
     light += 0.2126 * r + 0.7152 * gr + 0.0722 * b; count++;
-    if (d < 28 || max < 45) continue;    // Weiß, Grau und Schwarz haben keinen Farbton
+    if (d < 28 || max < 45) continue;    // White, grey and black have no hue
     const h = max === r ? ((gr - b) / d + 6) % 6 : max === gr ? (b - r) / d + 2 : (r - gr) / d + 4;
     const w = (d / max) ** 1.6 * (max / 255) ** 1.2;
     const bin = bins[Math.floor(h / 6 * BINS) % BINS];
@@ -49,9 +49,9 @@ export function strongest(px) {
   let v, neutral = false;
   if (vivid / count < 0.004) {
     neutral = true;
-    v = [1, 1, 1].map(() => Math.max(1, light / count));      // Schwarz-Weiß-Cover: neutrales Licht
+    v = [1, 1, 1].map(() => Math.max(1, light / count));      // Black-and-white cover: neutral light
   } else {
-    // Nachbartöne zählen mit, damit ein Verlauf nicht gegen eine einzelne Fläche verliert
+    // Neighbouring hues count too, so a gradient doesn't lose against a single flat area
     const at = (i) => bins[(i + BINS) % BINS];
     let best = 0, top = -1;
     for (let i = 0; i < BINS; i++) {
@@ -61,11 +61,11 @@ export function strongest(px) {
     const sum = [0, 0, 0, 0];
     for (const [k, w] of [[-1, 0.4], [0, 1], [1, 0.4]]) for (let j = 0; j < 4; j++) sum[j] += at(best + k)[j] * w;
     v = sum.slice(0, 3).map((x) => x / sum[3]);
-    // Blasse Töne etwas kräftiger, damit das Licht als Farbe erkennbar ist
+    // Make pale tones a bit stronger so the light is recognisable as a colour
     const max = Math.max(...v), min = Math.min(...v), sat = (max - min) / max;
     if (sat < 0.8) { const f = 0.8 / sat; v = v.map((x) => max - (max - x) * f); }
   }
-  // Helligkeit angleichen: Dunkles soll leuchten, Gelb und Weiß die Schrift nicht überstrahlen
+  // Even out brightness: dark colours should glow, yellow and white must not drown the text
   const lum = (0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]) / 255;
   const max = Math.max(...v, 1);
   const k = neutral ? 160 / max : lum > 0.74 ? 0.74 / lum : max < 205 ? 205 / max : 1;

@@ -15,7 +15,7 @@ namespace Flimmer
         [STAThread]
         private static int Main(string[] args)
         {
-            // Die WebView2-Bibliothek steckt in der EXE, damit es bei einer Datei bleibt.
+            // The WebView2 library is inside the EXE so that it stays a single file.
             AppDomain.CurrentDomain.AssemblyResolve += (s, e) =>
             {
                 var name = new AssemblyName(e.Name).Name;
@@ -25,7 +25,7 @@ namespace Flimmer
             return Run(args);
         }
 
-        /// <summary>Nach Update oder Neustart erst weitermachen, wenn der alte Prozess weg ist.</summary>
+        /// <summary>After an update or restart, wait until the old process is gone.</summary>
         private static void WaitFor(int pid)
         {
             try { using (var p = System.Diagnostics.Process.GetProcessById(pid)) p.WaitForExit(15000); }
@@ -55,7 +55,7 @@ namespace Flimmer
                 }
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                if (Installer.IsInstalled) { Updater.CleanUp(); if (Installer.JustUpdated) Installer.Register(); }
+                if (Installer.IsInstalled) { Updater.CleanUp(); if (Installer.JustUpdated) { Installer.Register(); Native.RefreshIcons(); } }
                 else if (test == null && !plain && Installer.Offer()) return 0;
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
                 Application.ThreadException += (s, e) => Log.Write(e.Exception);
@@ -67,7 +67,7 @@ namespace Flimmer
         }
     }
 
-    /// <summary>Kleine Logdatei neben den Einstellungen, damit Fehler auffindbar sind.</summary>
+    /// <summary>Small log file next to the settings so errors can be found.</summary>
     internal static class Log
     {
         private static readonly object Gate = new object();
@@ -92,7 +92,7 @@ namespace Flimmer
         }
     }
 
-    /// <summary>Zugriff auf die in die EXE eingebetteten Dateien (Oberfläche, Skripte, Bibliotheken).</summary>
+    /// <summary>Access to the files embedded in the EXE (interface, scripts, libraries).</summary>
     internal static class Resources
     {
         private static readonly Assembly Me = typeof(Resources).Assembly;

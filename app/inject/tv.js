@@ -1,12 +1,12 @@
-// Anpassungen für die Fernseh-Ansicht von YouTube.
-// Die Idee stammt aus VacuumTube (MIT, github.com/shy1132/VacuumTube).
+// Adjustments for YouTube's TV view.
+// The idea comes from VacuumTube (MIT, github.com/shy1132/VacuumTube).
 (() => {
   if (window.top !== window || window.__flimmerTv) return;
   window.__flimmerTv = true;
-  const post = (m) => { try { (window.webkit && window.webkit.messageHandlers ? window.webkit.messageHandlers.flimmer : window.chrome.webview).postMessage(m); } catch { /* ohne Flimmer */ } };
+  const post = (m) => { try { (window.webkit && window.webkit.messageHandlers ? window.webkit.messageHandlers.flimmer : window.chrome.webview).postMessage(m); } catch { /* without Flimmer */ } };
 
-  // Fernseher lehnen unsinnige Werte (z. B. 9999 Bilder pro Sekunde) ab, Chromium
-  // nickt alles durch. YouTube hält das Gerät dann für schwach und liefert nur 720p.
+  // TVs reject nonsense values (e.g. 9999 frames per second), Chromium accepts
+  // everything. YouTube then thinks the device is weak and delivers only 720p.
   if (window.MediaSource) {
     const native = MediaSource.isTypeSupported.bind(MediaSource);
     const hdr = () => matchMedia('(dynamic-range: high)').matches;
@@ -31,7 +31,7 @@
     };
   }
 
-  // Beenden-Dialog der TV-Oberfläche führt zurück zum Startbildschirm.
+  // The TV interface's exit dialog leads back to the home screen.
   window.close = () => post({ t: 'goHome' });
 
   const tap = (keyCode) => {
@@ -41,7 +41,7 @@
       document.dispatchEvent(e);
     }
   };
-  // Rücktaste und rechte Maustaste gehen zurück (Esc kann YouTube selbst).
+  // Backspace and right click go back (YouTube handles Esc itself).
   addEventListener('keydown', (e) => {
     const n = document.activeElement;
     if (e.key === 'Backspace' && !(n && (n.tagName === 'INPUT' || n.isContentEditable))) { e.preventDefault(); e.stopImmediatePropagation(); tap(27); }

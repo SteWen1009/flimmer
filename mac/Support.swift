@@ -19,7 +19,7 @@ func readJson(_ d: Data) -> Obj? { (try? JSONSerialization.jsonObject(with: d)) 
 
 func pause(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
 
-/// Wartet, bis etwas eintritt, höchstens so lange wie angegeben.
+/// Waits until something happens, at most as long as given.
 @MainActor func until(_ seconds: Double, _ done: () -> Bool) async {
     let end = Date().addingTimeInterval(seconds)
     while !done() && Date() < end { await pause(0.05) }
@@ -35,7 +35,7 @@ enum Paths {
     }
 }
 
-/// Kleine Logdatei neben den Einstellungen, damit Fehler auffindbar sind.
+/// Small log file next to the settings so errors can be found.
 enum Log {
     static let file = Paths.data.appendingPathComponent("flimmer.log")
     private static let clock: DateFormatter = { let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd HH:mm:ss"; return f }()
@@ -51,7 +51,7 @@ enum Log {
     }
 }
 
-/// Die Oberfläche besitzt die Einstellungen, das Programm speichert sie nur.
+/// The interface owns the settings, the program only stores them.
 enum Settings {
     private static let file = Paths.data.appendingPathComponent("einstellungen.json")
     private(set) static var state: Obj?
@@ -61,7 +61,7 @@ enum Settings {
     static func save(_ s: Obj) {
         state = s
         try? FileManager.default.createDirectory(at: Paths.data, withIntermediateDirectories: true)
-        do { try Data(toJson(s).utf8).write(to: file, options: .atomic) } catch { Log.write("Einstellungen: \(error)") }
+        do { try Data(toJson(s).utf8).write(to: file, options: .atomic) } catch { Log.write("Settings: \(error)") }
     }
 
     private static var s: Obj { state?.obj("settings") ?? [:] }

@@ -9,7 +9,7 @@ using Microsoft.Web.WebView2.Core;
 
 namespace Flimmer
 {
-    /// <summary>Das Fenster: Startbildschirm, offene Apps und Schnellmenü übereinander.</summary>
+    /// <summary>The window: home screen, open apps and quick menu on top of each other.</summary>
     internal sealed class MainForm : Form
     {
         private readonly ShellPane shell = new ShellPane();
@@ -18,8 +18,8 @@ namespace Flimmer
         private readonly string testDir;
         private ExternalApp external;
         private AppView current;
-        private AppView mini;            // Video, das klein weiterläuft
-        private RectangleF miniSlot;     // Platz dafür am Startbildschirm, in Seitenpixeln
+        private AppView mini;            // video that keeps playing in the corner
+        private RectangleF miniSlot;     // its slot on the home screen, in page pixels
         private string opening;
         private bool leaving, barOpen, barReady, fullscreen, videoFullscreen;
         private Rectangle windowBounds;
@@ -42,7 +42,7 @@ namespace Flimmer
             var area = Screen.FromPoint(Cursor.Position).WorkingArea;
             var w = Math.Min(area.Width * 3 / 4, area.Height * 3 / 4 * 16 / 9);
             windowBounds = new Rectangle(area.X + (area.Width - w) / 2, area.Y + (area.Height - w * 9 / 16) / 2, w, w * 9 / 16);
-            // Letzte Fenstergröße und -position wiederherstellen, wenn der Bildschirm noch da ist
+            // Restore the last window size and position if that screen still exists
             var saved = Settings.LoadWindow();
             if (saved.Width >= MinimumSize.Width && Screen.AllScreens.Any(s => Rectangle.Intersect(s.WorkingArea, saved).Width > 200)) windowBounds = saved;
             Bounds = windowBounds;
@@ -72,7 +72,7 @@ namespace Flimmer
                 shell.Focus();
                 shell.Core.ProcessFailed += (s, x) =>
                 {
-                    Log.Write("Oberfläche: " + x.ProcessFailedKind);
+                    Log.Write("Interface: " + x.ProcessFailedKind);
                     if (x.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) Restart();
                     else if (x.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) shell.Core.Reload();
                 };
@@ -94,7 +94,7 @@ namespace Flimmer
             }
         }
 
-        // Nachrichten der Oberfläche ---------------------------------------------------
+        // Messages from the interface ---------------------------------------------------
 
         private void ShellMessage(Dictionary<string, object> m)
         {
@@ -143,7 +143,7 @@ namespace Flimmer
             {
                 if (bar.Controller == null)
                 {
-                    // Schnellmenü vorab laden, damit F1 sofort reagiert.
+                    // Load the quick menu in advance so F1 reacts at once.
                     bar.OnKey = BarKey;
                     bar.OnMessage = BarMessage;
                     await bar.CreateAsync(this, "bar.html");
@@ -188,13 +188,13 @@ namespace Flimmer
             });
         }
 
-        // Apps öffnen und verlassen ------------------------------------------------------
+        // Opening and leaving apps ------------------------------------------------------
 
         internal async void Open(AppInfo info)
         {
             opening = info.Id;
             var watch = Stopwatch.StartNew();
-            mini?.Panel.SendToBack();      // sonst läge es über der Öffnen-Animation
+            mini?.Panel.SendToBack();      // otherwise it would cover the opening animation
             try
             {
                 if (apps.TryGetValue(info.Id, out var view) && view.Info.Url != info.Url) { CloseApp(info.Id); view = null; }
@@ -217,7 +217,7 @@ namespace Flimmer
                     await Task.WhenAny(v.Ready, Task.Delay(9000));
                 }
                 else if (info.Go != "") await view.GoAsync(info.Go);
-                // Der wachsenden Kachel Zeit geben, sonst reißt die Animation ab.
+                // Give the growing tile time, otherwise the animation breaks off.
                 var rest = 460 - (int)watch.ElapsedMilliseconds;
                 if (rest > 0) await Task.Delay(rest);
                 if (opening != info.Id || view.Disposed) return;
@@ -235,7 +235,7 @@ namespace Flimmer
 
         internal ExternalApp External => external;
 
-        /// <summary>Startet eine eigenständige Windows-App und legt sie über Flimmer.</summary>
+        /// <summary>Starts a standalone Windows app and puts it on top of Flimmer.</summary>
         internal async void OpenExternal(AppInfo info, Func<int> launch = null)
         {
             opening = info.Id;
@@ -307,18 +307,18 @@ namespace Flimmer
             Icons.FromPage(view.Info.Id, view.Core, SendIcon);
         }
 
-        // Mini-Player -----------------------------------------------------------------------
+        // Mini player -----------------------------------------------------------------------
 
         private async Task Grow(AppView view)
         {
             await view.MiniAsync(false);
-            // War das Video vorher im Vollbild, ist es das jetzt wieder
+            // If the video was fullscreen before, it is again now
             if (current == view && !view.Disposed) VideoFullscreen(view.Core.ContainsFullScreenElement);
         }
 
         /// <summary>
-        /// Läuft ein Video, wird es zuerst freigestellt und spielt dann klein weiter. Die Reihenfolge ist
-        /// wichtig: WebView2 erlaubt Vollbild nur der App, die gerade vorne ist.
+        /// If a video is playing, it is isolated first and then keeps playing small. The order
+        /// matters: WebView2 allows fullscreen only for the app that is in front.
         /// </summary>
         private async void LeaveWithVideo(AppView v, string id)
         {
@@ -369,7 +369,7 @@ namespace Flimmer
             }
             else
             {
-                // Über Spotify und Co.: unten rechts, aber nicht auf deren Bedienleiste
+                // Above Spotify and others: bottom right, but not on top of their control bar
                 var w = (int)Math.Min(ClientSize.Width * 0.46f, Math.Max(260 * k, Math.Min(440 * k, ClientSize.Width * 0.2f)));
                 var below = barOpen ? bar.Panel.Height + (int)(16 * k) : (int)(112 * k);
                 r = new Rectangle(ClientSize.Width - w - (int)(24 * k), ClientSize.Height - w * 9 / 16 - below, w, w * 9 / 16);
@@ -478,14 +478,14 @@ namespace Flimmer
             }
         }
 
-        /// <summary>Hat die Seite das Video ausgetauscht (nächste Folge), den Mini-Player neu einschalten.</summary>
+        /// <summary>If the page swapped the video (next episode), turn the mini player on again.</summary>
         private async Task Again(AppView v)
         {
             for (var i = 0; i < 8; i++)
             {
                 await Task.Delay(700);
                 if (mini != v || v.Disposed) return;
-                v.Focus();      // ohne Fokus lehnt WebView2 das Vollbild ab
+                v.Focus();      // without focus WebView2 refuses fullscreen
                 var again = await v.MiniAsync(true);
                 if (current != null) current.Focus(); else shell.Focus();
                 if (again) return;
@@ -493,7 +493,7 @@ namespace Flimmer
             if (mini == v) StopMini();
         }
 
-        /// <summary>Zurück heißt: Vollbild verlassen, sonst eine Seite zurück, sonst zum Startbildschirm.</summary>
+        /// <summary>Back means: leave fullscreen, otherwise one page back, otherwise to the home screen.</summary>
         private void Back(AppView v)
         {
             if (v.Popup != null) v.ClosePopup();
@@ -502,7 +502,7 @@ namespace Flimmer
             else Home();
         }
 
-        // Schnellmenü ----------------------------------------------------------------------
+        // Quick menu ----------------------------------------------------------------------
 
         internal void ToggleBar()
         {
@@ -542,9 +542,9 @@ namespace Flimmer
             }
         }
 
-        // Schnell wechseln (Strg + Tab) -----------------------------------------------------------
+        // Quick switch (Ctrl + Tab) -----------------------------------------------------------
 
-        private readonly List<string> recent = new List<string> { "" };    // zuletzt gesehen zuerst, "" ist der Startbildschirm
+        private readonly List<string> recent = new List<string> { "" };    // last seen first, "" is the home screen
         private readonly Timer switchTimer = new Timer { Interval = 30 };
         private string[] choices;
         private int choice;
@@ -555,7 +555,7 @@ namespace Flimmer
 
         private void Touch(string id) { recent.Remove(id); recent.Insert(0, id); }
 
-        /// <summary>Erster Druck öffnet die Auswahl, jeder weitere geht eins weiter. Loslassen von Strg wechselt.</summary>
+        /// <summary>The first press opens the selection, each further one moves on. Releasing Ctrl switches.</summary>
         private void Step(bool back)
         {
             if (choices == null)
@@ -580,7 +580,7 @@ namespace Flimmer
         {
             if (choices == null) { switchTimer.Stop(); return; }
             if (!Native.CtrlDown) { CommitSwitch(); return; }
-            // Ein kurzer Tipp wechselt sofort, die Auswahl erscheint erst beim Halten
+            // A short tap switches at once, the selection appears only while holding
             if (switchShown || !barReady || (DateTime.UtcNow - switchAt).TotalMilliseconds < 130) return;
             switchShown = true;
             bar.Send(new
@@ -618,7 +618,7 @@ namespace Flimmer
 
         protected override void OnDeactivate(EventArgs e) { base.OnDeactivate(e); EndSwitch(); }
 
-        // Tasten ------------------------------------------------------------------------------
+        // Keys ------------------------------------------------------------------------------
 
         private bool Common(uint key, bool ctrl, bool alt)
         {
@@ -650,7 +650,7 @@ namespace Flimmer
 
         private void Later(Action a) { if (IsHandleCreated && !IsDisposed) BeginInvoke(a); }
 
-        // Fenster --------------------------------------------------------------------------------
+        // Window --------------------------------------------------------------------------------
 
         private void SetFullscreen(bool on)
         {
@@ -672,7 +672,7 @@ namespace Flimmer
             Arrange();
         }
 
-        /// <summary>Geht ein Video im Fenstermodus auf Vollbild, füllt es den ganzen Bildschirm und danach wieder das Fenster.</summary>
+        /// <summary>If a video goes fullscreen in window mode, it fills the whole screen and afterwards the window again.</summary>
         private void VideoFullscreen(bool on)
         {
             if (on && !fullscreen) { videoFullscreen = true; SetFullscreen(true); }
@@ -706,7 +706,7 @@ namespace Flimmer
                 return;
             }
             bar.Panel.Region = null;
-            // Das Schnellmenü meldet, wie hoch es bei dieser Fensterbreite sein muss.
+            // The quick menu reports how tall it has to be at this window width.
             var scale = bar.Controller?.RasterizationScale ?? 1;
             var h = Math.Min(size.Height * 2 / 3, Math.Max(barHeight == 0 ? size.Width / 10 : 0, (int)Math.Ceiling(barHeight * scale)));
             bar.Panel.Bounds = new Rectangle(0, size.Height - h, size.Width, h);
@@ -765,7 +765,7 @@ namespace Flimmer
             Close();
         }
 
-        // Icons und Updates ---------------------------------------------------------------------------
+        // Icons and updates ---------------------------------------------------------------------------
 
         private void SendIcon(string id) => Later(() => shell.Send(new { t = "icon", id, v = Icons.Stamp(id), own = Icons.IsOwn(id) }));
 

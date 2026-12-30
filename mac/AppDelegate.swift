@@ -8,13 +8,12 @@ import Cocoa
         func after(_ name: String) -> String? { args.firstIndex(of: name).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
         let test = after("--selftest")
         if let pid = after("--warte").flatMap({ Int32($0) }) {
-            // Nach Update oder Installation erst weitermachen, wenn der alte Prozess weg ist
+            // After an update or installation, wait until the old process is gone
             for _ in 0..<150 where kill(pid, 0) == 0 { usleep(100_000) }
         }
         Installer.justUpdated = args.contains("--aktualisiert")
         NSApp.appearance = NSAppearance(named: .darkAqua)
         Settings.load()
-        if args.contains("--updatetest") { updateTest(); return }
         if test == nil, !args.contains("--ohne-installation"), Installer.offer() { return }
         Updater.cleanUp()
         let s = Stage(testDir: test)
@@ -24,18 +23,6 @@ import Cocoa
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { true }
-
-    /// Für den Test auf GitHub: Update suchen und einspielen, ohne zu klicken.
-    private func updateTest() {
-        Task {
-            let r = await Updater.check()
-            Log.write("Updatetest: \(r.state) \(r.version)")
-            if r.state == "new" {
-                do { try await Updater.install { _ in } } catch { Log.write("Updatetest: \(error)") }
-            }
-            NSApp.terminate(nil)
-        }
-    }
 
     private func menu(_ s: Stage) {
         let bar = NSMenu()
@@ -59,7 +46,7 @@ import Cocoa
             .separator(),
             item("Flimmer beenden", #selector(NSApplication.terminate(_:)), "q"),
         ])
-        // Ohne dieses Menü gingen Kopieren und Einfügen in den Anmeldefeldern nicht
+        // Without this menu copy and paste would not work in the sign-in fields
         add("Bearbeiten", [
             item("Widerrufen", Selector(("undo:")), "z"), item("Wiederholen", Selector(("redo:")), "z", [.command, .shift]), .separator(),
             item("Ausschneiden", #selector(NSText.cut(_:)), "x"), item("Kopieren", #selector(NSText.copy(_:)), "c"),

@@ -27,10 +27,10 @@ namespace Flimmer
 
         internal static bool CtrlDown => (GetAsyncKeyState(0x11) & 0x8000) != 0;
 
-        /// <summary>Hält eine Taste oder lässt sie los, nur für den Probelauf.</summary>
+        /// <summary>Holds or releases a key, only for the test run.</summary>
         internal static void Hold(byte key, bool down) => keybd_event(key, 0, down ? 0u : 2u, UIntPtr.Zero);
 
-        /// <summary>Echter Mausklick, nur für den Probelauf.</summary>
+        /// <summary>A real mouse click, only for the test run.</summary>
         internal static void Click(int x, int y)
         {
             SetCursorPos(x, y);
@@ -39,10 +39,15 @@ namespace Flimmer
             mouse_event(4, 0, 0, 0, UIntPtr.Zero);
         }
 
+        [DllImport("shell32.dll")] private static extern void SHChangeNotify(int what, uint flags, IntPtr a, IntPtr b);
+
+        /// <summary>Asks Windows to redraw icons, so a new app icon shows up right after an update.</summary>
+        internal static void RefreshIcons() => SHChangeNotify(0x08000000, 0x1000, IntPtr.Zero, IntPtr.Zero);
+
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hWnd, int attr, ref int value, int size);
 
-        /// <summary>Dunkle Titelleiste im Fenstermodus.</summary>
+        /// <summary>Dark title bar in window mode.</summary>
         internal static void DarkTitle(IntPtr hWnd)
         {
             int on = 1;

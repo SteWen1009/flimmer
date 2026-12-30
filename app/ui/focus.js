@@ -1,5 +1,5 @@
-// Richtungsnavigation über Bildschirmpositionen: sucht vom aktuellen Element
-// aus das nächste in Pfeilrichtung.
+// Directional navigation by screen position: finds the next element
+// in the direction of the arrow key.
 
 export const ARROWS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 
@@ -31,7 +31,7 @@ export function nearest(from, list, dir) {
   return best;
 }
 
-// Halten einer Pfeiltaste soll zügig, aber nicht rasend weiterlaufen.
+// Holding an arrow key should move on briskly, but not race.
 export function throttle(ms) {
   let last = 0;
   return (repeat) => {

@@ -29,7 +29,7 @@ async function shell(state = null, env = {}, viewport = { width: 1600, height: 9
   return p;
 }
 
-test('Pfeiltasten wandern über die Reihe und stoppen am Rand', async () => {
+test('Arrow keys walk along the row and stop at the edge', async () => {
   const p = await shell();
   assert.equal(await p.lit(), 'Netflix');
   await p.press('ArrowLeft');
@@ -41,7 +41,7 @@ test('Pfeiltasten wandern über die Reihe und stoppen am Rand', async () => {
   assert.deepEqual(p.errors, []);
 });
 
-test('Enter öffnet die App, Esc bricht das Laden ab, danach geht es weiter', async () => {
+test('Enter opens the app, Esc cancels loading, then it goes on', async () => {
   const p = await shell();
   await p.press('ArrowRight', 'Enter');
   assert.equal((await p.sent('open'))[0].app.url, 'https://open.spotify.com/');
@@ -56,14 +56,14 @@ test('Enter öffnet die App, Esc bricht das Laden ab, danach geht es weiter', as
   assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('#splash')).visibility), 'hidden');
 });
 
-test('Fehlermeldung nennt die App', async () => {
+test('The error message names the app', async () => {
   const p = await shell();
   await p.press('Enter');
   await p.recv({ t: 'home', id: 'netflix', message: 'ist gerade nicht erreichbar.' });
   assert.equal(await p.textContent('#note'), 'Netflix ist gerade nicht erreichbar.');
 });
 
-test('Optionen: verschieben, abnehmen und wieder auflegen wird gespeichert', async () => {
+test('Options: moving, removing and adding back is saved', async () => {
   const p = await shell();
   await p.press('F3', 'ArrowDown', 'Enter');
   assert.deepEqual((await p.saved()).pinned.slice(0, 2), ['spotify', 'netflix']);
@@ -79,7 +79,7 @@ test('Optionen: verschieben, abnehmen und wieder auflegen wird gespeichert', asy
   assert.equal((await p.saved()).pinned.at(-1), 'netflix');
 });
 
-test('Eigene App: prüft Eingaben, legt an und löscht wieder', async () => {
+test('Own app: checks the input, creates and deletes it again', async () => {
   const p = await shell();
   await p.evaluate(() => document.querySelector('#row .tube:last-child').click());
   await p.click('#apps >> text=App hinzufügen');
@@ -99,7 +99,7 @@ test('Eigene App: prüft Eingaben, legt an und löscht wieder', async () => {
   assert.deepEqual(p.errors, []);
 });
 
-test('Einstellungen ändern sich mit Enter und Pfeilen', async () => {
+test('Settings change with Enter and arrows', async () => {
   const p = await shell();
   await p.press('ArrowUp', 'ArrowRight', 'Enter', 'Enter');
   assert.equal((await p.saved()).settings.sound, false);
@@ -111,7 +111,7 @@ test('Einstellungen ändern sich mit Enter und Pfeilen', async () => {
   assert.equal((await p.sent('open'))[0].app.url, 'https://www.youtube.com/tv');
 });
 
-test('YouTube öffnet immer als Webseite, auch mit alten Einstellungen', async () => {
+test('YouTube always opens as a website, even with old settings', async () => {
   for (const settings of [undefined, { youtube: 'tv' }, { youtubeView: 'auto' }]) {
     const p = await shell({ v: 1, last: 'youtube', settings });
     await p.press('Enter');
@@ -121,7 +121,7 @@ test('YouTube öffnet immer als Webseite, auch mit alten Einstellungen', async (
   }
 });
 
-test('Apple TV startet die Windows-App, auf Wunsch die Webseite', async () => {
+test('Apple TV starts the Windows app, or the website if you prefer', async () => {
   const p = await shell({ v: 1, pinned: ['appletv'], last: 'appletv' });
   await p.press('Enter');
   assert.equal((await p.sent('open'))[0].app.native, 'AppleInc.AppleTVWin_');
@@ -132,7 +132,7 @@ test('Apple TV startet die Windows-App, auf Wunsch die Webseite', async () => {
   assert.equal((await q.sent('open'))[0].app.native, '');
 });
 
-test('Katalog: Kennungen eindeutig, Adressen gültig, Schrift lesbar', async () => {
+test('Catalogue: unique ids, valid addresses, readable text', async () => {
   const { CATALOG, CATEGORIES, DEFAULT_PINS } = await import('../app/ui/catalog.js');
   const ids = CATALOG.map((a) => a.id);
   assert.equal(new Set(ids).size, ids.length);
@@ -141,14 +141,14 @@ test('Katalog: Kennungen eindeutig, Adressen gültig, Schrift lesbar', async () 
   for (const a of CATALOG) {
     assert.ok(CATEGORIES.some((c) => c.id === a.cat), a.id);
     assert.equal(new URL(a.url).protocol, 'https:');
-    // Der Name steht unten links, ungefähr in der Mitte des Farbverlaufs
+    // The name sits at the bottom left, about in the middle of the gradient
     const bg = (lum(a.light) + lum(a.deep)) / 2, ink = lum(a.ink || '#ffffff');
     const k = (Math.max(bg, ink) + 0.05) / (Math.min(bg, ink) + 0.05);
     assert.ok(k > 3, `${a.id}: Kontrast ${k.toFixed(2)}`);
   }
 });
 
-test('Jede Fensterform: nichts ragt hinaus, Schrift bleibt lesbar', async () => {
+test('Every window shape: nothing sticks out, text stays readable', async () => {
   for (const [width, height] of [[380, 420], [640, 900], [700, 1400], [1280, 1400], [900, 900], [1280, 500], [2560, 1440], [3440, 1440]]) {
     const p = await shell(null, { version: '1.0.0' }, { width, height });
     await p.recv({ t: 'update', state: 'new', version: '9.0.0' });
@@ -158,7 +158,7 @@ test('Jede Fensterform: nichts ragt hinaus, Schrift bleibt lesbar', async () => 
     const inside = (sel) => p.evaluate((s) => [...document.querySelectorAll(s)].filter((n) => n.offsetParent).every((n) => { const r = n.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1; }), sel);
     assert.ok(await inside('#top button, #clock, #row .big, #player, .ctl button, #note'), `Start ${name}`);
     const apart = await p.evaluate(() => { const a = document.querySelector('.bottom').getBoundingClientRect(), b = document.querySelector('#row .big').getBoundingClientRect(), c = document.querySelector('.top').getBoundingClientRect(); return a.top >= b.bottom && c.bottom <= b.top; });
-    assert.ok(apart, `Überlappung ${name}`);
+    assert.ok(apart, `overlap ${name}`);
     await p.press('ArrowUp', 'ArrowRight', 'ArrowRight', 'Enter');
     await p.waitForTimeout(250);
     assert.ok(await p.evaluate(() => [...document.querySelectorAll('.opt')].every((n) => { const r = n.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })), `Einstellungen ${name}`);
@@ -166,7 +166,7 @@ test('Jede Fensterform: nichts ragt hinaus, Schrift bleibt lesbar', async () => 
   }
 });
 
-test('Läuft Musik, erscheinen Titel und Bedienung', async () => {
+test('Playing music shows title and controls', async () => {
   const p = await shell();
   await p.recv({ t: 'running', apps: [{ id: 'spotify', playing: true, title: 'Lied', artist: 'Band' }] });
   await p.press('ArrowDown', 'Enter', 'ArrowRight', 'Enter');
@@ -177,7 +177,7 @@ test('Läuft Musik, erscheinen Titel und Bedienung', async () => {
   assert.equal(await p.lit(), 'Spotify');
 });
 
-test('Leertaste pausiert und spielt weiter, statt die App zu öffnen', async () => {
+test('Space pauses and resumes instead of opening the app', async () => {
   const p = await shell();
   await p.press(' ');
   assert.equal((await p.sent('open')).length + (await p.sent('media')).length, 0);
@@ -189,7 +189,7 @@ test('Leertaste pausiert und spielt weiter, statt die App zu öffnen', async () 
   assert.equal((await p.sent('open')).length, 0);
 });
 
-test('Mini-Player: Video geht vor Musik, Platz wird gemeldet, Klick macht groß', async () => {
+test('Mini player: video before music, slot is reported, click makes it big', async () => {
   const p = await shell();
   const yt = { id: 'youtube', playing: true, title: 'Ein Video', artist: 'Kanal', seek: true, dur: 600, pos: 10 };
   const sp = { id: 'spotify', playing: false, title: 'Lied', artist: 'Band' };
@@ -207,7 +207,7 @@ test('Mini-Player: Video geht vor Musik, Platz wird gemeldet, Klick macht groß'
   await p.recv({ t: 'running', apps: [sp, { ...yt, title: '', seek: false }], mini: 'youtube' });
   assert.equal(await p.textContent('#player b'), 'YouTube');
   assert.equal(await p.locator('#player .ctl button:visible').count(), 1);
-  // In den Einstellungen wandert es in die Ecke, ohne Video ist der Platz leer
+  // In the settings it moves to the corner, without a video the slot is empty
   await p.press('Escape', 'ArrowUp', 'ArrowRight', 'Enter');
   await p.waitForTimeout(80);
   assert.ok((await p.sent('slot')).at(-1).x > 1000);
@@ -217,7 +217,7 @@ test('Mini-Player: Video geht vor Musik, Platz wird gemeldet, Klick macht groß'
   assert.deepEqual(p.errors, []);
 });
 
-test('Großes Cover: öffnet per Klick, zeigt Titel und Farbe, Esc führt zurück', async () => {
+test('Big cover: opens by click, shows title and colour, Esc leads back', async () => {
   const p = await shell();
   await p.route('https://i.scdn.co/**', (r) => r.fulfill({ contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' }, body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="#2060d0"/></svg>' }));
   const sp = { id: 'spotify', playing: true, title: 'Lied', artist: 'Band', art: 'https://i.scdn.co/image/ab67616d00001e02abc', dur: 200, pos: 100 };
@@ -235,7 +235,7 @@ test('Großes Cover: öffnet per Klick, zeigt Titel und Farbe, Esc führt zurüc
   assert.equal(await p.textContent('#now h1'), 'Zweites Lied');
   await p.press('Escape');
   assert.equal(await p.evaluate(() => document.body.dataset.view), 'home');
-  // Mit der Tastatur geöffnet, steht man nach Esc wieder auf dem Cover
+  // Opened by keyboard, Esc puts you back on the cover
   await p.press('ArrowDown', 'ArrowLeft', 'ArrowLeft', 'Enter', 'Escape', 'Enter');
   assert.equal(await p.evaluate(() => document.body.dataset.view), 'now');
   await p.recv({ t: 'running', apps: [] });
@@ -243,31 +243,31 @@ test('Großes Cover: öffnet per Klick, zeigt Titel und Farbe, Esc führt zurüc
   assert.deepEqual(p.errors, []);
 });
 
-test('Lichtfarbe: kräftigster Ton gewinnt, Schwarz-Weiß bleibt neutral', async () => {
+test('Light colour: the strongest hue wins, black and white stays neutral', async () => {
   const p = await shell();
-  // Flächen in Prozent, wie sie auf einem Cover vorkommen
+  // Areas in percent, as they occur on a cover
   const light = (...parts) => p.evaluate(async (parts) => {
     const { strongest } = await import('./cover.js');
     const px = parts.flatMap(([share, r, g, b]) => Array.from({ length: share * 10 }, () => [r, g, b, 255]).flat());
     return strongest(px).match(/\d+/g).map(Number);
   }, parts);
   const bunt = await light([45, 225, 222, 220], [15, 0, 0, 0], [20, 245, 200, 40], [10, 235, 95, 150], [10, 0, 160, 180]);
-  assert.ok(bunt[0] > 200 && bunt[1] > 140 && bunt[2] < 80, 'gelb statt braun: ' + bunt);
+  assert.ok(bunt[0] > 200 && bunt[1] > 140 && bunt[2] < 80, 'yellow instead of brown: ' + bunt);
   const dunkel = await light([95, 10, 10, 12], [5, 90, 16, 32]);
-  assert.ok(dunkel[0] >= 200 && dunkel[1] < 60, 'dunkles Rot leuchtet: ' + dunkel);
+  assert.ok(dunkel[0] >= 200 && dunkel[1] < 60, 'dark red glows: ' + dunkel);
   for (const g of [await light([60, 220, 220, 220], [40, 20, 20, 20]), await light([100, 0, 0, 0]), await light([100, 255, 255, 255])]) {
     assert.deepEqual(g, [160, 160, 160]);
   }
   assert.deepEqual(p.errors, []);
 });
 
-test('Großes Cover: Knöpfe bleiben nicht markiert, Klick daneben schließt', async () => {
+test("Big cover: buttons don't stay highlighted, click beside it closes", async () => {
   const p = await shell();
   const view = () => p.evaluate(() => document.body.dataset.view);
   const lit = () => p.evaluate(() => [...document.querySelectorAll('#now button')].filter((n) => getComputedStyle(n).backgroundColor === 'rgb(240, 243, 238)').map((n) => n.dataset.media));
   await p.recv({ t: 'running', apps: [{ id: 'spotify', playing: true, title: 'Lied', artist: 'Band', dur: 200, pos: 100 }] });
 
-  // Unten links am Startbildschirm: Mausklick wirkt, markiert aber nichts
+  // Bottom left on the home screen: a mouse click works but highlights nothing
   await p.click('#player [data-media=next]');
   assert.equal(await p.locator('#player .f').count(), 0);
   assert.equal(await p.lit(), 'Netflix');
@@ -281,7 +281,7 @@ test('Großes Cover: Knöpfe bleiben nicht markiert, Klick daneben schließt', a
   assert.equal(await view(), 'now');
   assert.deepEqual(await lit(), []);
 
-  // Pfeiltasten markieren, nach Enter verblasst es, und Enter wirkt weiter auf denselben Knopf
+  // Arrow keys highlight, it fades after Enter, and Enter keeps acting on the same button
   await p.press('ArrowLeft', 'ArrowRight');
   await p.waitForTimeout(300);
   assert.deepEqual(await lit(), ['next']);
@@ -291,7 +291,7 @@ test('Großes Cover: Knöpfe bleiben nicht markiert, Klick daneben schließt', a
   await p.press('Enter');
   assert.deepEqual((await p.sent('media')).map((m) => m.cmd), Array(4).fill('nexttrack'));
 
-  // Knapp zwischen zwei Knöpfe schließt nicht, Cover und freie Fläche schon
+  // Just between two buttons doesn't close, cover and empty space do
   const a = await p.locator('#now [data-media=toggle]').boundingBox();
   await p.mouse.click(a.x + a.width + 2, a.y + a.height / 2);
   assert.equal(await view(), 'now');
@@ -308,13 +308,13 @@ test('Großes Cover: Knöpfe bleiben nicht markiert, Klick daneben schließt', a
 const SONG = { id: 'spotify', playing: true, title: 'Lied', artist: 'Band', art: '', dur: 200, pos: 10 };
 const WORDS = { t: 'lyrics', id: 'spotify', title: 'Lied', synced: true, by: 'Dienst', lines: [[0, 'Eins'], [9000, 'Zwei'], [13500, 'Drei'], [60000, '']] };
 
-test('Songtext: erscheint neben dem Cover, läuft mit und lässt sich ausschalten', async () => {
+test('Lyrics: appear next to the cover, follow along and can be switched off', async () => {
   const p = await shell();
   await p.recv({ t: 'running', apps: [SONG] });
-  assert.equal((await p.sent('lyrics')).length, 0, 'geholt wird erst im großen Cover');
+  assert.equal((await p.sent('lyrics')).length, 0, 'fetched only in the big cover');
   await p.click('#player .art');
   assert.deepEqual(await p.sent('lyrics'), [{ t: 'lyrics', id: 'spotify', on: true }]);
-  assert.equal(await p.isVisible('#words'), false, 'ohne Text kein Schalter');
+  assert.equal(await p.isVisible('#words'), false, 'no switch without lyrics');
   await p.recv({ ...WORDS, title: 'Anderes Lied' });
   assert.equal(await p.isVisible('#lyrics'), false);
   await p.recv(WORDS);
@@ -333,7 +333,7 @@ test('Songtext: erscheint neben dem Cover, läuft mit und lässt sich ausschalte
   await p.click('#words');
   await p.waitForTimeout(700);
   assert.equal(await p.isVisible('#lyrics'), true);
-  // Nächstes Lied ohne Text: alles wie ohne Songtext
+  // Next song without lyrics: everything as if there were none
   await p.recv({ t: 'running', apps: [{ ...SONG, title: 'Neu' }] });
   await p.recv({ ...WORDS, title: 'Neu', lines: [] });
   await p.waitForTimeout(700);
@@ -344,13 +344,13 @@ test('Songtext: erscheint neben dem Cover, läuft mit und lässt sich ausschalte
   assert.deepEqual(p.errors, []);
 });
 
-test('Als Nächstes: Lied unten rechts, Warteschlange beim Draufzeigen, Klick springt weiter', async () => {
+test('Up next: song at the bottom right, queue on hover, click skips ahead', async () => {
   const p = await shell();
   await p.recv({ t: 'running', apps: [SONG] });
   await p.click('#player .art');
   assert.equal(await p.isVisible('#next'), false);
   await p.recv({ t: 'queue', id: 'spotify', title: 'Lied', items: [{ title: 'Zwei', artist: 'B', art: '' }, { title: 'Drei', artist: 'C', art: '' }] });
-  assert.equal(await p.textContent('#next b'), 'Drei');      // Liste steht über dem nächsten Lied
+  assert.equal(await p.textContent('#next b'), 'Drei');      // the list sits above the next song
   assert.equal(await p.textContent('#next button b'), 'Zwei');
   const at = await p.evaluate(() => { const r = document.querySelector('#next button').getBoundingClientRect(); return [innerWidth - r.right, innerHeight - r.bottom]; });
   assert.ok(at[0] < 100 && at[1] < 60, String(at));
@@ -359,13 +359,13 @@ test('Als Nächstes: Lied unten rechts, Warteschlange beim Draufzeigen, Klick sp
   assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('#next ol')).opacity), '1');
   await p.click('#next button');
   assert.equal((await p.sent('media')).at(-1).cmd, 'nexttrack');
-  assert.equal(await p.evaluate(() => document.body.dataset.view), 'now', 'die Ansicht bleibt offen');
+  assert.equal(await p.evaluate(() => document.body.dataset.view), 'now', 'the view stays open');
   await p.recv({ t: 'running', apps: [{ ...SONG, title: 'Zwei' }] });
-  assert.equal(await p.isVisible('#next'), false, 'alte Warteschlange verschwindet');
+  assert.equal(await p.isVisible('#next'), false, 'the old queue disappears');
   assert.deepEqual(p.errors, []);
 });
 
-test('Startanimation: nur beim Start, jede Taste überspringt sie ohne weitere Wirkung', async () => {
+test('Startup animation: only at the start, any key skips it without side effects', async () => {
   const p = await shell(null, { intro: true });
   assert.equal(await p.isVisible('#intro'), true);
   await p.press('ArrowRight');
@@ -382,7 +382,7 @@ test('Startanimation: nur beim Start, jede Taste überspringt sie ohne weitere W
   assert.deepEqual([...p.errors, ...q.errors], []);
 });
 
-test('Schnell wechseln: Karte zeigt offene Apps und folgt der Auswahl', async () => {
+test('Quick switch: card shows open apps and follows the selection', async () => {
   const p = await browser.newPage({ viewport: { width: 608, height: 206 } });
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
@@ -401,7 +401,7 @@ test('Schnell wechseln: Karte zeigt offene Apps und folgt der Auswahl', async ()
   assert.deepEqual(errors, []);
 });
 
-test('Spotify: liest Songtext und Warteschlange mit, ohne die Seite zu stören', async () => {
+test('Spotify: reads lyrics and queue without disturbing the page', async () => {
   const id = (c) => c.repeat(22);
   const p = await browser.newPage();
   const errors = [];
@@ -432,7 +432,7 @@ test('Spotify: liest Songtext und Warteschlange mit, ohne die Seite zu stören',
   const got = (t) => p.evaluate((x) => window.__post.filter((m) => m.t === x), t);
   await p.waitForTimeout(700);
   assert.equal((await got('lyrics')).length, 0);
-  assert.equal(await p.evaluate(() => window.klicks), 0, 'ohne großes Cover rührt sich nichts');
+  assert.equal(await p.evaluate(() => window.klicks), 0, 'nothing happens without the big cover');
   await p.evaluate(() => fetch('https://spclient.wg.spotify.com/connect-state/v1/devices/x').then((r) => r.json()).then(() => fetch('https://spclient.wg.spotify.com/track-playback/v1/devices/x/state')).then((r) => r.json()));
   await p.waitForTimeout(1300);
   const q = (await got('queue')).at(-1);
@@ -443,22 +443,22 @@ test('Spotify: liest Songtext und Warteschlange mit, ohne die Seite zu stören',
   await p.evaluate(() => window.__flimmerSpotify.lyrics(true));
   await p.waitForTimeout(1500);
   assert.deepEqual((await got('lyrics')).at(-1), { t: 'lyrics', title: 'Lied', synced: true, by: 'Dienst', lines: [[1200, 'Eins'], [3400, 'Zwei']] });
-  await p.evaluate((x) => window.spiele(x, 'Zwei'), id('b'));      // kein Text zu diesem Lied
+  await p.evaluate((x) => window.spiele(x, 'Zwei'), id('b'));      // no lyrics for this song
   await p.waitForTimeout(900);
   assert.deepEqual((await got('lyrics')).at(-1), { t: 'lyrics', title: 'Zwei', synced: false, by: '', lines: [] });
   assert.equal((await got('queue')).at(-1).items[0].title, 'Drei');
   await p.evaluate(() => window.__flimmerSpotify.lyrics(false));
   await p.waitForTimeout(200);
-  assert.deepEqual(await p.evaluate(() => [window.klicks, location.pathname, window.gelesen]), [2, '/playlist', [2, 404]], 'zurück auf der vorigen Seite, Spotify hat alles selbst bekommen');
+  assert.deepEqual(await p.evaluate(() => [window.klicks, location.pathname, window.gelesen]), [2, '/playlist', [2, 404]], 'back on the previous page, Spotify received everything itself');
   assert.deepEqual(errors, []);
   await p.close();
 });
 
-test('Mac: Mini-Player ohne Vollbild, Befehle statt F-Tasten', async () => {
+test('Mac: mini player without fullscreen, commands instead of F keys', async () => {
   const p = await browser.newPage({ viewport: { width: 1200, height: 700 } });
   await p.addInitScript(() => { window.__post = []; window.webkit = { messageHandlers: { flimmer: { postMessage: (m) => window.__post.push(m) } } }; });
   await p.addInitScript((await file('app/inject/media.js')).replace('/*PLAYER*/', ''));
-  await p.goto(pages.url + 'seite.html');
+  await p.goto(pages.url + 'page.html');
   await p.evaluate(async () => {
     document.body.innerHTML = '<div style="transform:translateX(20px);overflow:hidden;contain:paint;width:900px"><p id="t">Text</p><div id="h" style="opacity:.9;position:relative;z-index:1"></div></div>';
     const c = document.createElement('canvas'); c.width = 640; c.height = 360; const g = c.getContext('2d'); setInterval(() => { g.fillStyle = `hsl(${Date.now() % 360} 50% 50%)`; g.fillRect(0, 0, 640, 360); }, 40);
@@ -490,7 +490,7 @@ test('Mac: Mini-Player ohne Vollbild, Befehle statt F-Tasten', async () => {
   await ui2.close();
 });
 
-test('Suche: lostippen, Dienst wählen, mit Suchbegriff öffnen', async () => {
+test('Search: just type, pick a service, open with the search term', async () => {
   const p = await shell();
   await p.keyboard.type('mad max & co');
   assert.equal(await p.inputValue('#search input'), 'mad max & co');
@@ -503,7 +503,7 @@ test('Suche: lostippen, Dienst wählen, mit Suchbegriff öffnen', async () => {
   const { app } = (await p.sent('open')).at(-1);
   assert.equal(app.go, 'https://www.youtube.com/results?search_query=mad%20max%20%26%20co!');
   assert.equal(app.nav, 'web');
-  // Zurück aus der App: Startbildschirm, und der Dienst steht beim nächsten Mal vorne
+  // Back from the app: home screen, and next time the service comes first
   await p.recv({ t: 'shown', id: 'youtube' });
   await p.recv({ t: 'home', id: 'youtube' });
   assert.equal(await p.evaluate(() => document.body.dataset.view), 'home');
@@ -514,7 +514,7 @@ test('Suche: lostippen, Dienst wählen, mit Suchbegriff öffnen', async () => {
   assert.deepEqual(p.errors, []);
 });
 
-test('Suche: Dienste ohne Suchadresse bekommen den Begriff ins Suchfeld getippt', async () => {
+test('Search: services without a search address get the term typed into their field', async () => {
   const p = await shell({ v: 1, pinned: ['disney'], last: 'disney' });
   await p.keyboard.type('star wars');
   await p.press('Enter');
@@ -523,13 +523,13 @@ test('Suche: Dienste ohne Suchadresse bekommen den Begriff ins Suchfeld getippt'
   assert.equal(app.fill, 'star wars');
   const q = await browser.newPage();
   await q.addInitScript({ content: await file('app/inject/media.js') });
-  await q.goto(pages.url + 'seite.html');
+  await q.goto(pages.url + 'page.html');
   await q.evaluate(() => { const f = document.createElement('input'); f.type = 'search'; f.id = 's2'; f.style.width = '300px'; f.addEventListener('input', () => { window.getippt = f.value; }); setTimeout(() => document.querySelector('main').prepend(f), 500); });
   assert.equal(await q.evaluate(() => { document.querySelector('#suche').remove(); return window.__flimmer.fill('star "wars"'); }), true);
   assert.equal(await q.evaluate(() => window.getippt), 'star "wars"');
 });
 
-test('Suche findet auch Apps selbst', async () => {
+test('Search finds apps, too', async () => {
   const p = await shell();
   await p.keyboard.type('twi');
   assert.equal(await p.lit(), 'Twitch');
@@ -539,7 +539,7 @@ test('Suche findet auch Apps selbst', async () => {
   assert.equal(app.go, '');
 });
 
-test('Suchadressen gehören zum jeweiligen Dienst', async () => {
+test('Search addresses belong to their service', async () => {
   const { CATALOG } = await import('../app/ui/catalog.js');
   const tail = (u) => new URL(u).hostname.split('.').slice(-2).join('.');
   for (const a of CATALOG.filter((x) => x.search)) {
@@ -547,7 +547,7 @@ test('Suchadressen gehören zum jeweiligen Dienst', async () => {
   }
 });
 
-test('Update: Knopf, Neuigkeiten, Fortschritt, Fehler', async () => {
+test('Update: button, news, progress, errors', async () => {
   const p = await shell();
   assert.equal(await p.isVisible('#top [data-act=update]'), false);
   await p.recv({ t: 'update', state: 'new', version: '1.1.0', notes: '- Neu' });
@@ -565,25 +565,33 @@ test('Update: Knopf, Neuigkeiten, Fortschritt, Fehler', async () => {
   assert.match(await p.textContent('#note'), /nicht geklappt/);
 });
 
-test('Töne sind dezent, kurz und beim Blättern immer gleich hoch', async () => {
+test('Update: shows the German news from the hidden part of the release text', async () => {
+  const p = await shell();
+  await p.recv({ t: 'update', state: 'new', version: '9.0.0', notes: '- New logo\n- Faster\n\n<!-- de\n- Neues Logo\n- Schneller\n-->\n' });
+  await p.click('[data-act=update]');
+  assert.equal(await p.textContent('#sheet p'), 'Neues Logo\nSchneller');
+  await p.close();
+});
+
+test('Sounds are quiet, short and keep the same pitch while scrolling', async () => {
   const p = await shell();
   const r = await p.evaluate(async () => {
     const s = await import('./sound.js');
     const out = {};
     for (const n of ['move', 'edge', 'open', 'back', 'sheet', 'on', 'off', 'intro']) out[n] = await s.measure(n);
-    out.schnell = await s.measure('move', true);
+    out.fast = await s.measure('move', true);
     return out;
   });
   for (const [n, { peak, seconds, turns }] of Object.entries(r)) {
-    assert.ok(peak > (n === 'schnell' ? 0.008 : 0.02) && peak < (n === 'intro' ? 0.7 : 0.2), `${n}: Spitze ${peak}`);
+    assert.ok(peak > (n === 'fast' ? 0.008 : 0.02) && peak < (n === 'intro' ? 0.7 : 0.2), `${n}: peak ${peak}`);
     assert.ok(seconds < (n === 'intro' ? 4.6 : 0.9), `${n}: ${seconds}s`);
-    assert.ok(turns <= 14, `${n}: zu hoch, ${turns} Schwingungen in 37 ms`);
+    assert.ok(turns <= 14, `${n}: too high, ${turns} cycles in 37 ms`);
   }
-  assert.ok(Math.abs(r.move.turns - r.schnell.turns) <= 3);
-  assert.ok(r.schnell.peak < r.move.peak * 0.7);
+  assert.ok(Math.abs(r.move.turns - r.fast.turns) <= 3);
+  assert.ok(r.fast.peak < r.move.peak * 0.7);
 });
 
-test('Controller steuert die Oberfläche', async () => {
+test('Controller operates the interface', async () => {
   const p = await shell();
   await p.evaluate(() => {
     const pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
@@ -598,7 +606,7 @@ test('Controller steuert die Oberfläche', async () => {
   assert.equal((await p.sent('open')).length, 1);
 });
 
-// Pfeiltasten auf fremden Webseiten --------------------------------------------------
+// Arrow keys on other people's websites --------------------------------------------------
 
 async function site() {
   const p = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -607,14 +615,14 @@ async function site() {
   await p.addInitScript(() => { window.posts = []; window.chrome = window.chrome || {}; window.chrome.webview = { postMessage: (m) => window.posts.push(m) }; });
   await p.addInitScript({ content: await file('app/inject/media.js') });
   await p.addInitScript({ content: (await file('app/inject/nav.js')).replace('/*PLAYER*/', '/watch/') });
-  await p.goto(pages.url + 'seite.html');
+  await p.goto(pages.url + 'page.html');
   p.press = async (...ks) => { for (const k of ks) { await p.keyboard.press(k); await p.waitForTimeout(60); } };
   p.at = () => p.evaluate(() => document.activeElement.id);
   p.posts = (t) => p.evaluate((x) => window.posts.filter((m) => m.t === x), t);
   return p;
 }
 
-test('Webseite: Einstieg im Inhalt, Karten in alle Richtungen', async () => {
+test('Website: starts in the content, cards in all directions', async () => {
   const p = await site();
   await p.press('ArrowDown');
   assert.equal(await p.at(), 'k0-0');
@@ -629,7 +637,7 @@ test('Webseite: Einstieg im Inhalt, Karten in alle Richtungen', async () => {
   assert.deepEqual(p.errors, []);
 });
 
-test('Webseite: scrollt mit, blättert waagrecht und überspringt Unsichtbares', async () => {
+test('Website: scrolls along, pages sideways and skips invisible things', async () => {
   const p = await site();
   await p.press('ArrowDown');
   for (let i = 0; i < 7; i++) { await p.press('ArrowDown'); await p.waitForTimeout(350); }
@@ -644,7 +652,7 @@ test('Webseite: scrollt mit, blättert waagrecht und überspringt Unsichtbares',
   assert.equal(await p.at(), 'k0-8');
 });
 
-test('Webseite: Dialog fängt die Auswahl, Textfeld behält seine Pfeile', async () => {
+test('Website: a dialog captures the selection, a text field keeps its arrows', async () => {
   const p = await site();
   await p.evaluate(() => document.querySelector('#dialog').classList.add('auf'));
   await p.press('ArrowDown');
@@ -666,7 +674,7 @@ test('Webseite: Dialog fängt die Auswahl, Textfeld behält seine Pfeile', async
   assert.equal((await p.posts('back')).length, 1);
 });
 
-test('Webseite: im Player gehören die Pfeile dem Player', async () => {
+test('Website: in the player the arrows belong to the player', async () => {
   const p = await site();
   await p.press('ArrowDown', 'ArrowRight');
   await p.evaluate(() => history.pushState(null, '', '/watch/1'));
@@ -674,7 +682,7 @@ test('Webseite: im Player gehören die Pfeile dem Player', async () => {
   assert.equal(await p.at(), 'k0-1');
 });
 
-test('Webseite: Hüllen und Texte mit tabindex werden übersprungen', async () => {
+test('Website: wrappers and texts with tabindex are skipped', async () => {
   const p = await site();
   await p.evaluate(() => {
     document.querySelectorAll('.reihe')[1].tabIndex = 0;
@@ -685,11 +693,11 @@ test('Webseite: Hüllen und Texte mit tabindex werden übersprungen', async () =
   assert.equal(await p.at(), 'k1-0');
 });
 
-test('Webseite: Leiste am oberen Rand für die Maus', async () => {
+test('Website: bar at the top edge for the mouse', async () => {
   const p = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await p.addInitScript(() => { window.posts = []; window.chrome = window.chrome || {}; window.chrome.webview = { postMessage: (m) => window.posts.push(m) }; });
   await p.addInitScript({ content: await file('app/inject/leave.js') });
-  await p.goto(pages.url + 'seite.html');
+  await p.goto(pages.url + 'page.html');
   await p.mouse.move(640, 300);
   await p.mouse.move(640, 2);
   await p.waitForTimeout(500);
@@ -705,12 +713,12 @@ test('Webseite: Leiste am oberen Rand für die Maus', async () => {
   assert.equal(await p.evaluate(() => window.posts.length), 2);
 });
 
-test('Lautstärke gehört der App: Flimmer verstellt sie nie, auch nicht beim nächsten Lied', async () => {
+test('Volume belongs to the app: Flimmer never changes it, not even on the next song', async () => {
   const p = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await p.addInitScript({ content: await file('app/inject/media.js') });
   await p.addInitScript({ content: await file('app/inject/leave.js') });
-  await p.goto(pages.url + 'seite.html');
-  // Wie bei Spotify: Der Player hängt nicht im Dokument und die App setzt ihre Lautstärke selbst
+  await p.goto(pages.url + 'page.html');
+  // Like Spotify: the player isn't in the document and the app sets its volume itself
   await p.evaluate(() => { window.lied = new Audio(); window.lied.volume = 0.3; window.lied.play().catch(() => {}); });
   await p.mouse.move(640, 300);
   await p.mouse.move(640, 2);
@@ -723,11 +731,11 @@ test('Lautstärke gehört der App: Flimmer verstellt sie nie, auch nicht beim n�
   assert.equal(await p.evaluate(() => window.lied.volume), 0.3);
 });
 
-test('Webseite: Leiste lässt sich auch im Vollbild anklicken', async () => {
+test('Website: the bar can be clicked in fullscreen, too', async () => {
   const p = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await p.addInitScript(() => { window.posts = []; window.chrome = window.chrome || {}; window.chrome.webview = { postMessage: (m) => window.posts.push(m) }; });
   await p.addInitScript({ content: await file('app/inject/leave.js') });
-  await p.goto(pages.url + 'seite.html');
+  await p.goto(pages.url + 'page.html');
   await p.evaluate(() => document.querySelector('header').addEventListener('click', () => {}));
   const cdp = await p.context().newCDPSession(p);
   await cdp.send('Runtime.evaluate', { expression: "document.querySelector('main').requestFullscreen()", userGesture: true, awaitPromise: true });
@@ -738,7 +746,7 @@ test('Webseite: Leiste lässt sich auch im Vollbild anklicken', async () => {
   assert.deepEqual(await p.evaluate(() => window.posts), [{ t: 'goHome' }]);
 });
 
-test('F4 schließt am Startbildschirm eine offene App', async () => {
+test('F4 on the home screen closes an open app', async () => {
   const p = await shell();
   await p.press('F4');
   assert.equal((await p.sent('closeApp')).length, 0);
@@ -752,7 +760,7 @@ test('F4 schließt am Startbildschirm eine offene App', async () => {
   assert.equal(await p.textContent('#note'), '');
 });
 
-test('Medien: meldet Titel und reicht Befehle weiter', async () => {
+test('Media: reports titles and passes commands on', async () => {
   const p = await site();
   await p.evaluate(() => {
     navigator.mediaSession.metadata = new MediaMetadata({ title: 'Lied', artist: 'Band', artwork: [{ src: 'https://example.org/a.png' }] });
@@ -767,13 +775,13 @@ test('Medien: meldet Titel und reicht Befehle weiter', async () => {
   assert.equal((await p.posts('media')).at(-1).playing, false);
 });
 
-// Mini-Player auf der Seite ------------------------------------------------------------
+// Mini player in the page ------------------------------------------------------------
 
 async function filmseite(player = '') {
   const p = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await p.addInitScript(() => { window.posts = []; window.chrome = window.chrome || {}; window.chrome.webview = { postMessage: (m) => window.posts.push(m) }; });
   await p.addInitScript({ content: (await file('app/inject/media.js')).replace('/*PLAYER*/', player) });
-  await p.goto(pages.url + 'seite.html');
+  await p.goto(pages.url + 'page.html');
   await p.evaluate(async () => {
     const c = document.createElement('canvas'); c.width = 640; c.height = 360;
     const g = c.getContext('2d'); setInterval(() => { g.fillStyle = `hsl(${Date.now() / 20 % 360} 80% 50%)`; g.fillRect(0, 0, 640, 360); }, 40);
@@ -786,7 +794,7 @@ async function filmseite(player = '') {
   return p;
 }
 
-test('Seite: großes Video wird zum Mini-Player und wieder zurück', async () => {
+test('Page: the main video becomes the mini player and back again', async () => {
   const p = await filmseite();
   assert.equal(await p.ask('window.__flimmer.canMini()'), true);
   assert.equal(await p.ask('window.__flimmer.mini(true)'), true);
@@ -801,7 +809,7 @@ test('Seite: großes Video wird zum Mini-Player und wieder zurück', async () =>
   assert.equal(await p.evaluate(() => document.querySelector('flimmer-mini')), null);
 });
 
-test('Seite: war das Video schon im Vollbild, bleibt es das nach dem Mini-Player', async () => {
+test('Page: if the video was fullscreen before, it stays so after the mini player', async () => {
   const p = await filmseite();
   await p.ask("document.querySelector('main').requestFullscreen().then(()=>true)");
   assert.equal(await p.ask('window.__flimmer.mini(true)'), true);
@@ -809,7 +817,7 @@ test('Seite: war das Video schon im Vollbild, bleibt es das nach dem Mini-Player
   assert.equal(await p.evaluate(() => document.fullscreenElement.tagName), 'MAIN');
 });
 
-test('Seite: kein Mini-Player für Pausiertes, Stummes und Vorschauen', async () => {
+test('Page: no mini player for paused, muted and preview videos', async () => {
   const p = await filmseite();
   await p.evaluate(() => { document.querySelector('#film').muted = true; });
   assert.equal(await p.ask('window.__flimmer.canMini()'), false);
@@ -821,7 +829,7 @@ test('Seite: kein Mini-Player für Pausiertes, Stummes und Vorschauen', async ()
   assert.equal(await q.ask('window.__flimmer.canMini()'), true);
 });
 
-test('Seite: tauscht sie das Video aus, meldet sich der Mini-Player', async () => {
+test('Page: if it swaps the video, the mini player reports back', async () => {
   const p = await filmseite();
   await p.ask('window.__flimmer.mini(true)');
   await p.evaluate(() => document.querySelector('#film').remove());

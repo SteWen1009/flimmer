@@ -1,9 +1,9 @@
-// Läuft in jeder App-Seite. Meldet Flimmer, was gerade spielt, und nimmt
-// Befehle wie Pause oder Nächster Titel entgegen.
+// Runs in every app page. Tells Flimmer what is playing and accepts
+// commands such as pause or next track.
 (() => {
   if (window.top !== window || window.__flimmer) return;
   const MAC = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.flimmer);
-  const post = (m) => { try { (MAC ? window.webkit.messageHandlers.flimmer : window.chrome.webview).postMessage(m); } catch { /* ohne Flimmer */ } };
+  const post = (m) => { try { (MAC ? window.webkit.messageHandlers.flimmer : window.chrome.webview).postMessage(m); } catch { /* without Flimmer */ } };
   const PLAYER = '/*PLAYER*/';
   const handlers = Object.create(null);
   const elements = new Set();
@@ -16,7 +16,7 @@
       return original(action, fn);
     };
   }
-  // Wo im Lied wir sind, sagen viele Musikseiten nur dem Browser.
+  // Many music pages tell only the browser where in the song we are.
   let position = null;
   if (ms && ms.setPositionState) {
     const original = ms.setPositionState.bind(ms);
@@ -26,7 +26,7 @@
     };
   }
 
-  // Auch Player erfassen, die nie im Dokument auftauchen (z. B. Spotify).
+  // Also catch players that never show up in the document (e.g. Spotify).
   const proto = HTMLMediaElement.prototype;
   const nativePlay = proto.play;
   proto.play = function (...args) {
@@ -44,7 +44,7 @@
     return false;
   };
 
-  // Das große Video der Seite, nicht irgendeine Vorschau
+  // The page's main video, not just any preview
   function bigVideo() {
     let best = null, size = innerWidth * innerHeight * 0.12;
     for (const v of media()) {
@@ -67,7 +67,7 @@
     return m && m.duration > 0 && isFinite(m.duration) ? { pos: m.currentTime, dur: m.duration } : { pos: 0, dur: 0 };
   }
 
-  // Netflix bricht ab, wenn man sein Video direkt verschiebt
+  // Netflix aborts when its video is moved directly
   const canSeek = (dur) => dur > 0 && !/(^|\.)netflix\.com$/.test(location.hostname);
 
   let last = '', lastAt = 0, lastPos = 0, lastPlaying = false;
@@ -84,7 +84,7 @@
       art: /^https:/.test(art) ? art.slice(0, 1000) : '',
       seek: canSeek(dur), dur: Math.round(dur),
     };
-    // Die Position läuft in der Oberfläche von selbst weiter, gemeldet wird nur ein Sprung.
+    // The position keeps running in the interface by itself, only jumps are reported.
     const s = JSON.stringify(m), now = performance.now();
     const expected = lastPos + (lastPlaying ? (now - lastAt) / 1000 : 0);
     if (s === last && Math.abs(pos - expected) < 0.4) return;
@@ -112,10 +112,10 @@
     return false;
   };
 
-  // Beim Verlassen einer Video-App: alles anhalten, was läuft.
+  // Leaving a video app: pause everything that is playing.
   const leave = () => { for (const m of media()) if (!m.paused) m.pause(); report(); };
 
-  // Mini-Player: Nur das Video füllt das (dann sehr kleine) Fenster, die Seite dahinter bleibt, wie sie ist.
+  // Mini player: only the video fills the (then very small) window, the page behind it stays as it is.
   let miniVideo = null, pushed = false, cover = null;
   const sheet = new CSSStyleSheet();
   sheet.replaceSync('video::-webkit-media-controls { display: none !important; } video { cursor: pointer !important; }');
@@ -124,11 +124,11 @@
     const v = bigVideo();
     if (!v || v.paused || v.ended) return false;
     if (PLAYER) return (location.pathname + location.hash).includes(PLAYER);
-    return !v.muted && v.duration >= 240;      // keine Trailer und Vorschauen; Livestreams sind unendlich lang
+    return !v.muted && v.duration >= 240;      // no trailers or previews; live streams are infinitely long
   };
 
-  // Chromium lässt im Vollbild nur das Video selbst anklicken. Das × ist darum bloß gemalt,
-  // und die Klicks werden am Fenster abgefangen, bevor die Seite sie sieht.
+  // In fullscreen Chromium lets you click only the video itself. So the × is just painted,
+  // and clicks are caught at the window before the page sees them.
   let cross = null;
   function buildCover() {
     cover = document.createElement('flimmer-mini');
@@ -158,8 +158,8 @@
   }
   document.addEventListener('mouseleave', () => { if (cross) cross.classList.remove('da', 'an'); });
 
-  // Mac: Vollbild bekommt dort ein eigenes Fenster. Darum füllt das Video per CSS die Seite aus:
-  // Alles über ihm wird durchlässig, alles daneben unsichtbar.
+  // Mac: fullscreen gets its own window there. So the video fills the page through CSS instead:
+  // everything above it becomes transparent to layout, everything beside it invisible.
   const alone = new CSSStyleSheet();
   alone.replaceSync(`
     [data-flimmer-weg] { position: static !important; transform: none !important; translate: none !important; scale: none !important; rotate: none !important; filter: none !important; backdrop-filter: none !important;
@@ -202,7 +202,7 @@
       if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
       if (!cover) buildCover();
       (document.body || document.documentElement).append(cover);
-      try { cover.showPopover(); } catch { /* geht auch ohne */ }
+      try { cover.showPopover(); } catch { /* works without it, too */ }
       return true;
     }
     if (!miniVideo) return false;
@@ -215,11 +215,11 @@
     return true;
   }
   document.addEventListener('fullscreenchange', () => {
-    // Nächste Folge, neues Videoelement: Flimmer schaltet den Mini-Player neu ein
+    // Next episode, new video element: Flimmer turns the mini player on again
     if (miniVideo && !MAC && !document.fullscreenElement) post({ t: 'miniLost' });
   });
 
-  // Seitenwechsel ohne Neuladen, damit bei Spotify die Musik weiterläuft
+  // Change the page without reloading, so the music keeps playing on Spotify
   const route = async (path) => {
     const main = document.querySelector('main') || document.body, before = main.textContent.length;
     history.pushState({}, '', path);
@@ -232,14 +232,14 @@
     return false;
   };
 
-  // Suchfeld der Seite ausfüllen, für Dienste ohne Suchbegriff in der Adresse
+  // Fill in the page's search field, for services without a search term in the address
   const fill = async (text) => {
     for (let i = 0; i < 60; i++) {
       const f = [...document.querySelectorAll('input')].find((n) => /^(search|text|)$/.test(n.getAttribute('type') || '') && n.getBoundingClientRect().width > 60 &&
         (n.type === 'search' || /such|search/i.test([n.name, n.id, n.placeholder, n.className, n.getAttribute('aria-label'), n.getAttribute('data-testid'), n.getAttribute('role')].join(' '))));
       if (f) {
         f.focus();
-        // Über den Browser schreiben, nicht über die Seite, sonst merken React und Co. nichts davon
+        // Write through the browser, not the page, otherwise React and others don't notice
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(f, text);
         f.dispatchEvent(new InputEvent('input', { bubbles: true, data: text, inputType: 'insertText' }));
         f.dispatchEvent(new Event('change', { bubbles: true }));
@@ -252,7 +252,7 @@
 
   Object.defineProperty(window, '__flimmer', { value: { cmd, leave, report, handlers, canMini, mini, route, fill, inMini: () => !!miniVideo }, enumerable: false });
 
-  // Textfelder: dort gehören Pos1 und Rücktaste dem Schreiben.
+  // Text fields: there Home and Backspace belong to typing.
   const editable = (n) => {
     while (n && n.shadowRoot && n.shadowRoot.activeElement) n = n.shadowRoot.activeElement;
     return !!n && (n.isContentEditable || n.tagName === 'TEXTAREA' ||

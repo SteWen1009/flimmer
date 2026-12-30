@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <defs>
-    <radialGradient id="room" cx=".5" cy=".46" r=".62"><stop offset="0" stop-color="#5a2a17"/><stop offset="1" stop-color="#050505"/></radialGradient>
-    <radialGradient id="tube" cx=".34" cy=".26" r=".95"><stop offset="0" stop-color="#ffd9a8"/><stop offset=".45" stop-color="#ff8a4a"/><stop offset="1" stop-color="#b32a1e"/></radialGradient>
-  </defs>
-  <path d="M128 4C222 4 252 34 252 128S222 252 128 252 4 222 4 128 34 4 128 4Z" fill="url(#room)"/>
-  <path d="M128 62C201 62 214 72 214 124S201 186 128 186 42 176 42 124 55 62 128 62Z" fill="url(#tube)"/>
-  <circle cx="190" cy="214" r="7" fill="#ff5b45"/>
-</svg>

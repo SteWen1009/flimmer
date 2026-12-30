@@ -1,6 +1,6 @@
-// Bereitet die Icons der Dienste einheitlich auf: gleiche Form, gleiche Ränder.
-// Freigestellte Logos bekommen eine ruhige Platte, damit sie auf jeder
-// Kachelfarbe lesbar bleiben. Das Logo selbst wird nicht verändert.
+// Prepares the services' icons evenly: same shape, same margins.
+// Cut-out logos get a calm plate so they stay readable on every
+// tile colour. The logo itself is never changed.
 
 const SIZE = 320;
 const cache = new Map();
@@ -26,7 +26,7 @@ async function prepare(src, own) {
   g.drawImage(img, 0, 0, w, h);
   const px = g.getImageData(0, 0, w, h).data;
 
-  // Umriss, Deckung und Helligkeit des sichtbaren Teils
+  // Outline, coverage and brightness of the visible part
   let x0 = w, y0 = h, x1 = -1, y1 = -1, solid = 0, lum = 0;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = (y * w + x) * 4;
@@ -45,7 +45,7 @@ async function prepare(src, own) {
   const o = out.getContext('2d');
   o.imageSmoothingQuality = 'high';
 
-  // Breite Schriftzüge (nur bei selbst gewählten Logos) bleiben frei stehen.
+  // Wide wordmarks (only with logos you picked yourself) stay free-standing.
   if (own && aspect > 1.5) {
     out.width = Math.round(SIZE * Math.min(aspect, 5)); out.height = SIZE;
     const s = Math.min(out.width / bw, SIZE / bh);
@@ -55,7 +55,7 @@ async function prepare(src, own) {
 
   out.width = out.height = SIZE;
   if (fill > 0.93 && aspect > 0.9 && aspect < 1.12) {
-    // Fertiges App-Icon: formatfüllend, die Ecken schneidet das CSS
+    // Finished app icon: fills the shape, CSS cuts the corners
     const z = fill < 0.995 ? 1.04 : 1;
     o.drawImage(c, x0, y0, bw, bh, SIZE * (1 - z) / 2, SIZE * (1 - z) / 2, SIZE * z, SIZE * z);
   } else {

@@ -6,7 +6,7 @@ using Microsoft.Win32;
 
 namespace Flimmer
 {
-    /// <summary>JSON-Helfer: liest und schreibt Wörterbücher.</summary>
+    /// <summary>JSON helpers: read and write dictionaries.</summary>
     internal static class Json
     {
         private static JavaScriptSerializer New() => new JavaScriptSerializer { MaxJsonLength = 4 * 1024 * 1024 };
@@ -23,7 +23,7 @@ namespace Flimmer
             d != null && d.TryGetValue(key, out var v) ? v as Dictionary<string, object> : null;
     }
 
-    /// <summary>Die Oberfläche besitzt die Einstellungen, das Programm speichert sie nur.</summary>
+    /// <summary>The interface owns the settings, the program only stores them.</summary>
     internal static class Settings
     {
         private static readonly string FilePath = Path.Combine(Program.DataDir, "einstellungen.json");
@@ -55,7 +55,7 @@ namespace Flimmer
         internal static bool Fullscreen => S.Bool("fullscreen", true);
         internal static double Zoom => Math.Max(50, Math.Min(200, S.Num("zoom", 100))) / 100.0;
 
-        // Fenster ---------------------------------------------------------------
+        // Window ---------------------------------------------------------------
 
         private static readonly string WindowPath = Path.Combine(Program.DataDir, "fenster.txt");
 

@@ -18,18 +18,18 @@ namespace Flimmer
         {
             var i = new AppInfo { Id = d.Str("id"), Url = d.Str("url"), Nav = d.Str("nav"), Player = d.Str("player"), Native = d.Str("native"), Music = d.Bool("music"), Hint = d.Bool("hint") };
             var ok = i.Id != "" && Uri.TryCreate(i.Url, UriKind.Absolute, out var u) && (u.Scheme == "https" || u.Scheme == "http");
-            // Suchergebnisse: nur auf der Seite des Dienstes selbst
+            // Search results: only on the service's own site
             var go = d.Str("go");
             if (ok && go != "" && Uri.TryCreate(go, UriKind.Absolute, out var g) && g.Scheme == "https" && AppView.SameSite(g.Host, new Uri(i.Url).Host)) { i.Go = go; i.Fill = d.Str("fill"); }
             return ok ? i : null;
         }
     }
 
-    /// <summary>Eine geöffnete App: Netflix, Spotify und so weiter.</summary>
+    /// <summary>An open app: Netflix, Spotify and so on.</summary>
     internal sealed class AppView : WebPane
     {
-        // YouTube liefert die Fernseh-Ansicht nur an Geräte, die sich wie ein Fernseher melden.
-        // Aufbau der Kennung wie bei Cobalt, dem Browser der TV-Apps.
+        // YouTube serves the TV view only to devices that identify as a TV.
+        // The format follows Cobalt, the browser of the TV apps.
         private const string TvAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Cobalt/27.lts.3.1040976-gold (unlike Gecko) " +
             "v8/13.8.258.54-jit gles Starboard/18, Flimmer_DESKTOP_x8664_2026/1.0 (Flimmer, Windows) at.wenzi.flimmer/1.0";
         private const string TvAgentData = "{\"brands\":[{\"brand\":\"Flimmer\",\"version\":\"27\"}],\"fullVersionList\":[{\"brand\":\"Flimmer\",\"version\":\"27.lts.3\"}]," +
@@ -40,7 +40,7 @@ namespace Flimmer
         internal string Title { get; private set; } = "";
         internal string Artist { get; private set; } = "";
         internal string Art { get; private set; } = "";
-        /// <summary>Stelle im Lied oder Video, rechnet seit der letzten Meldung der Seite weiter.</summary>
+        /// <summary>Position in the song or video, keeps counting since the page's last report.</summary>
         internal double Position => position + (Playing ? (DateTime.UtcNow - positionAt).TotalSeconds : 0);
         private double position;
         private DateTime positionAt = DateTime.UtcNow;
@@ -60,7 +60,7 @@ namespace Flimmer
         internal Action MusicStarted;
         private readonly List<CoreWebView2Frame> frames = new List<CoreWebView2Frame>();
         internal Action<Dictionary<string, object>> Command;
-        /// <summary>Songtext und Warteschlange, gehen unverändert an die Oberfläche.</summary>
+        /// <summary>Lyrics and queue, passed on to the interface unchanged.</summary>
         internal Action<Dictionary<string, object>> Relay;
 
         private TaskCompletionSource<bool> ready = new TaskCompletionSource<bool>();
@@ -106,7 +106,7 @@ namespace Flimmer
             Core.WindowCloseRequested += (s, e) => Command?.Invoke(new Dictionary<string, object> { ["t"] = "goHome" });
             Core.PermissionRequested += (s, e) =>
             {
-                // Keine Browser-Rückfragen: Wiedergabe ist erlaubt, alles andere braucht eine Fernseh-App nicht.
+                // No browser prompts: playback is allowed, a TV app needs nothing else.
                 var fine = e.PermissionKind == CoreWebView2PermissionKind.Autoplay || e.PermissionKind == CoreWebView2PermissionKind.UnknownPermission;
                 e.State = fine ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
                 e.Handled = true;
@@ -126,7 +126,7 @@ namespace Flimmer
             Core.Navigate(Info.Go != "" ? Info.Go : Info.Url);
         }
 
-        /// <summary>Führt ein Skript mit Rückgabewert aus. Zählt als Klick, sonst erlaubt der Browser kein Vollbild.</summary>
+        /// <summary>Runs a script and returns its value. Counts as a click, otherwise the browser won't allow fullscreen.</summary>
         private async Task<bool> AskAsync(string script)
         {
             if (Core == null || Disposed) return false;
@@ -138,14 +138,14 @@ namespace Flimmer
                 })));
                 return r.Obj("result").Bool("value");
             }
-            catch (Exception) when (Disposed) { return false; }   // App wurde inzwischen geschlossen
+            catch (Exception) when (Disposed) { return false; }   // the app was closed in the meantime
         }
 
         internal Task<bool> FillAsync(string text) => AskAsync("window.__flimmer?window.__flimmer.fill(" + Json.Write(text) + "):false");
         internal Task<bool> CanMiniAsync() => AskAsync("!!(window.__flimmer&&window.__flimmer.canMini())");
         internal Task<bool> MiniAsync(bool on) => AskAsync("window.__flimmer?window.__flimmer.mini(" + (on ? "true" : "false") + "):false");
 
-        /// <summary>Öffnet eine andere Seite der laufenden App, bei Spotify ohne die Musik zu unterbrechen.</summary>
+        /// <summary>Opens another page of the running app, on Spotify without interrupting the music.</summary>
         internal async Task GoAsync(string url)
         {
             if (Info.Id == "spotify" && Core.Source.StartsWith("https://open.spotify.com/", StringComparison.Ordinal)
@@ -173,7 +173,7 @@ namespace Flimmer
             {
                 case "media":
                     if (Info.Music && Playing && !m.Bool("playing") && (DateTime.UtcNow - lastCommand).TotalSeconds > 5 && inBackground)
-                        Log.Write(Info.Id + " hat pausiert, ohne dass Flimmer es wollte. Sichtbar: " + Controller.IsVisible);
+                        Log.Write(Info.Id + " paused although Flimmer did not ask for it. Visible: " + Controller.IsVisible);
                     var started = Info.Music && !Playing && m.Bool("playing");
                     Playing = m.Bool("playing");
                     position = Math.Max(0, m.Num("pos", 0));
@@ -225,7 +225,7 @@ namespace Flimmer
                 case CoreWebView2WebErrorStatus.CertificateIsInvalid:
                 case CoreWebView2WebErrorStatus.CertificateRevoked:
                     text = "hat kein gültiges Sicherheitszertifikat und wurde nicht geöffnet."; break;
-                default: return;   // abgebrochene Weiterleitungen und Ähnliches
+                default: return;   // aborted redirects and the like
             }
             if (!ready.Task.IsCompleted) Failed?.Invoke(text);
         }
@@ -239,7 +239,7 @@ namespace Flimmer
                 if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var target) || (target.Scheme != "https" && target.Scheme != "http" && target.Scheme != "about")) return;
                 if (e.WindowFeatures.HasSize || e.WindowFeatures.HasPosition || target.Scheme == "about")
                 {
-                    // Anmeldefenster (Google, Apple, Facebook ...) erscheinen als Karte über der App.
+                    // Sign-in windows (Google, Apple, Facebook ...) appear as a card above the app.
                     ClosePopup();
                     var p = new PopupPane();
                     Popup = p;
@@ -277,13 +277,13 @@ namespace Flimmer
             Core.ExecuteScriptAsync("window.__flimmer&&window.__flimmer.cmd('" + cmd + "')");
         }
 
-        /// <summary>Songtext holen, solange das große Cover offen ist.</summary>
+        /// <summary>Fetch lyrics while the big cover is open.</summary>
         internal void Lyrics(bool on)
         {
             if (Core != null && !Disposed) Core.ExecuteScriptAsync("window.__flimmerSpotify&&window.__flimmerSpotify.lyrics(" + (on ? "true" : "false") + ")");
         }
 
-        /// <summary>Zeigt kurz, mit welchen Tasten man die App wieder verlässt.</summary>
+        /// <summary>Shows briefly which keys leave the app.</summary>
         internal void ShowHint()
         {
             if (Core != null && !Disposed) Core.ExecuteScriptAsync("window.__flimmerLeave&&window.__flimmerLeave.hint()");
@@ -302,8 +302,8 @@ namespace Flimmer
         internal async void Leave()
         {
             if (Core == null || Disposed) return;
-            // Musik-Apps bleiben für die Seite sichtbar (unter dem Startbildschirm). Gilt sie als
-            // versteckt, bremst der Browser sie aus und die Wiedergabe kann einfach stehen bleiben.
+            // Music apps stay visible to the page (below the home screen). If it counts as
+            // hidden, the browser throttles it and playback may simply stop.
             Visible = Info.Music;
             inBackground = true;
             try
@@ -311,7 +311,7 @@ namespace Flimmer
                 if (!Info.Music)
                 {
                     await Core.ExecuteScriptAsync("window.__flimmer&&window.__flimmer.leave()");
-                    // Manche Mediatheken stecken ihren Player in einen Rahmen, der anhalten muss
+                    // Some media libraries put their player into a frame that has to be paused
                     foreach (var f in frames.ToArray())
                         if (f.IsDestroyed() == 0) await f.ExecuteScriptAsync("document.querySelectorAll('video,audio').forEach(m=>m.pause())");
                 }
@@ -324,7 +324,7 @@ namespace Flimmer
         public override void Dispose() { ClosePopup(); base.Dispose(); }
     }
 
-    /// <summary>Anmeldefenster als Karte über der App. Zeigt die Adresse, damit man sieht, wo man sein Passwort eingibt.</summary>
+    /// <summary>Sign-in window as a card above the app. Shows the address so you can see where you enter your password.</summary>
     internal sealed class PopupPane : WebPane
     {
         private readonly Label address = new Label { ForeColor = Color.FromArgb(240, 243, 238), AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };

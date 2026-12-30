@@ -1,12 +1,12 @@
-/* Flimmer: ein dunkler Raum, und das Licht kommt vom Bildschirm.
-   Nur die gewählte App leuchtet, alles andere ist aus. */
+/* Flimmer: a dark room, and the light comes from the screen.
+   Only the selected app is lit, everything else is off. */
 
 @font-face {
   font-family: 'Anybody';
   src: url('fonts/anybody.woff2') format('woff2');
   font-weight: 100 900;
   font-stretch: 50% 150%;
-  unicode-range: U+0000-002A, U+002C-FFFF;   /* das Plus ist hier winzig, das kommt aus der zweiten Schrift */
+  unicode-range: U+0000-002A, U+002C-FFFF;   /* the plus is tiny in this font, so it comes from the second one */
 }
 @font-face {
   font-family: 'Instrument Sans';
@@ -17,12 +17,12 @@
 @property --light { syntax: '<color>'; inherits: true; initial-value: #333; }
 
 :root {
-  /* Grundmaß: im Breitbild 1 % der Breite, in schmalen und hohen Fenstern mehr */
+  /* Base unit: 1 % of the width on wide screens, more in narrow and tall windows */
   --u: min(1.7778vh, max(1vw, min(1.9vw, 1.2vh)));
   --pad: calc(var(--u) * 5);
 
   --room: #000;
-  --glass: #1b1f1d;             /* ausgeschaltete Bildröhre */
+  --glass: #1b1f1d;             /* switched-off picture tube */
   --glass-hi: #2a302d;
   --text: #f0f3ee;
   --dim: #939b95;
@@ -45,7 +45,7 @@ body.no-cursor, body.no-cursor * { cursor: none !important; }
 button, input { font: inherit; color: inherit; background: none; border: 0; padding: 0; outline: none; text-align: left; }
 [hidden] { display: none !important; }
 
-/* Raum und Licht ---------------------------------------------------- */
+/* Room and light ---------------------------------------------------- */
 
 #room { position: fixed; inset: 0; overflow: hidden; }
 .light {
@@ -55,7 +55,7 @@ button, input { font: inherit; color: inherit; background: none; border: 0; padd
   height: calc(var(--u) * 84);
   margin: calc(var(--u) * -42) 0 0 calc(var(--u) * -65);
   transform: translate(var(--lx, 30vw), var(--ly, 50vh));
-  /* Weich auslaufend, damit am Rand des Lichts keine Kante zu sehen ist */
+  /* Fades out softly so no edge shows where the light ends */
   background: radial-gradient(closest-side,
     color-mix(in srgb, var(--light) 100%, transparent) 0%,
     color-mix(in srgb, var(--light) 96%, transparent) 12%,
@@ -84,10 +84,10 @@ body[data-view='add'] #add,
 body[data-view='search'] #search,
 body[data-view='now'] #now { visibility: visible; opacity: 1; transition-delay: 0s; }
 
-/* Startbildschirm --------------------------------------------------- */
+/* Home screen --------------------------------------------------- */
 
 .top { position: absolute; inset: calc(var(--u) * 3) var(--pad) auto; display: flex; justify-content: space-between; align-items: baseline; }
-#top { display: flex; gap: calc(var(--u) * 2.4); margin-left: calc(var(--u) * -.9); }
+#top { display: flex; gap: calc(var(--u) * 2.4); margin: 0 auto 0 0; }
 #top button { padding: calc(var(--u) * .45) calc(var(--u) * .9); border-radius: calc(var(--u) * .6); color: var(--dim); }
 #top button:hover { color: var(--text); }
 #top button.f { color: #000; background: var(--text); }
@@ -97,6 +97,9 @@ body[data-view='now'] #now { visibility: visible; opacity: 1; transition-delay: 
   margin-right: calc(var(--u) * .7); vertical-align: .12em; background: #ff5b45; box-shadow: 0 0 calc(var(--u) * .7) #ff3a22;
 }
 #top [data-act=update].f { color: #000; }
+.top .brand { align-self: center; }
+.brand { flex: none; width: calc(var(--u) * 2.5); margin-right: calc(var(--u) * 1.4); }
+.foot .brand { width: calc(var(--u) * 1.5); margin-right: calc(var(--u) * .6); vertical-align: -.25em; }
 #clock { font: 500 calc(var(--u) * 1.7)/1 var(--name); font-stretch: 110%; font-variant-numeric: tabular-nums; }
 
 #row {
@@ -117,7 +120,7 @@ body[data-view='now'] #now { visibility: visible; opacity: 1; transition-delay: 
 @supports (corner-shape: squircle) {
   .tube { --r: calc(var(--u) * 2.3); corner-shape: squircle; }
 }
-/* Der leuchtende Bildschirm liegt immer bereit und wird nur eingeblendet. */
+/* The lit screen is always ready and only fades in. */
 .tube::before {
   content: ''; position: absolute; inset: 0; z-index: -1;
   background: radial-gradient(120% 130% at 32% 22%, var(--c1), var(--c2) 88%);
@@ -135,7 +138,7 @@ body[data-view='now'] #now { visibility: visible; opacity: 1; transition-delay: 
 }
 .tube:hover .n { color: var(--text); }
 
-/* Logo: aus grau und gedimmt, an in Farbe */
+/* Logo: grey and dimmed when off, in colour when on */
 .logo {
   position: absolute; left: 8%; top: 12%;
   width: var(--logo, calc(var(--u) * 3)); aspect-ratio: 1; object-fit: cover;
@@ -152,7 +155,7 @@ body[data-view='now'] #now { visibility: visible; opacity: 1; transition-delay: 
 #row .tube.big:not(.lit) .logo { filter: brightness(.7); }
 .grid .tube { --logo: calc(var(--u) * 2.7); }
 
-/* Standby-Lämpchen: die App läuft noch */
+/* Standby light: the app is still running */
 .tube .led {
   position: absolute; right: 8%; top: 13%;
   width: calc(var(--u) * .5); height: calc(var(--u) * .5); border-radius: 50%;
@@ -174,7 +177,7 @@ body[data-view='now'] #now { visibility: visible; opacity: 1; transition-delay: 
 #row .tube.big:not(.lit) .n { color: var(--text); }
 #row .tube.big:not(.lit)::before { opacity: .22; }
 
-/* Das Flimmern beim Einschalten */
+/* The flicker when switching on */
 @keyframes warm { 0% { opacity: .12 } 22% { opacity: .7 } 38% { opacity: .38 } 62% { opacity: .95 } 78% { opacity: .8 } 100% { opacity: 1 } }
 
 #note { max-width: calc(100vw - var(--pad) * 2 - var(--nx, 0px)); position: absolute; left: var(--pad); top: calc(50% + var(--u) * 12.4); color: var(--dim); transform: translateX(var(--nx, 0)); transition: transform .34s var(--ease); min-height: 1.4em; }
@@ -217,7 +220,7 @@ body[data-view='now'] #now { visibility: visible; opacity: 1; transition-delay: 
 .playing .i-pause { display: inline; }
 .playing .i-play { display: none; }
 
-/* Listen: Alle Apps, Einstellungen, Neue App ------------------------ */
+/* Lists: all apps, settings, new app ------------------------ */
 
 .scroll { position: absolute; inset: 0; overflow: hidden auto; scrollbar-width: none; padding: calc(var(--u) * 4.4) var(--pad) calc(var(--u) * 8); scroll-behavior: smooth; }
 .view h1 { font: 540 calc(var(--u) * 2.9)/1.1 var(--name); font-stretch: 116%; margin-bottom: calc(var(--u) * 2.4); }
@@ -265,7 +268,7 @@ body[data-view='now'] #now { visibility: visible; opacity: 1; transition-delay: 
 .btn.f { background: var(--text); color: #000; }
 .error { color: #ff9a86; min-height: 1.4em; }
 
-/* Suche ------------------------------------------------------------- */
+/* Search ------------------------------------------------------------- */
 
 #search .ask { position: absolute; inset: calc(var(--u) * 4) var(--pad) auto; }
 #search input {
@@ -276,7 +279,7 @@ body[data-view='now'] #now { visibility: visible; opacity: 1; transition-delay: 
 #search .scroll { inset: calc(var(--u) * 10) 0 0; padding-top: calc(var(--u) * .4); mask-image: linear-gradient(transparent, #000 calc(var(--u) * 1.4)); }
 #search .empty { color: var(--dim); max-width: 34em; padding-top: calc(var(--u) * 1.4); }
 
-/* Läuft gerade: das Cover füllt den Raum ------------------------------ */
+/* Now playing: the cover fills the room ------------------------------ */
 
 #now time { position: absolute; right: var(--pad); top: calc(var(--u) * 3); font: 500 calc(var(--u) * 1.7)/1 var(--name); font-stretch: 110%; }
 #now .stage { position: absolute; inset: 0; display: flex; align-items: center; gap: calc(var(--u) * 5); padding: calc(var(--u) * 6) calc(var(--u) * 8); }
@@ -309,7 +312,7 @@ body[data-view='now'] #now { visibility: visible; opacity: 1; transition-delay: 
 #now.still .row { opacity: 0; }
 #now.still .line { opacity: .45; }
 
-/* Songtext rechts, Cover und Titel rücken links zusammen */
+/* Lyrics on the right, cover and title move together on the left */
 #lyrics { display: none; }
 #now.text .stage { display: grid; grid-template-columns: min(50vh, 31vw) minmax(0, 1fr); grid-template-rows: auto auto; align-content: center; align-items: start; gap: calc(var(--u) * 2.2) calc(var(--u) * 7); }
 #now.text .cover { width: 100%; }
@@ -329,19 +332,19 @@ body[data-view='now'] #now { visibility: visible; opacity: 1; transition-delay: 
 #lyrics p.past { opacity: .16; }
 #lyrics p.on { opacity: 1; }
 #lyrics small { display: block; padding-top: calc(var(--u) * 2); font-size: calc(var(--u) * 1.1); opacity: .45; }
-/* Ohne Zeitangaben: gleichmäßig hell und mit dem Mausrad zu lesen */
+/* Without timing: evenly bright, read it with the mouse wheel */
 #now.free #lyrics { overflow-y: auto; scrollbar-width: none; }
 #now.free #lyrics div { transform: none; padding: 16vh 0 24vh; }
 #now.free #lyrics p { opacity: .82; font-size: calc(var(--u) * 2.2); padding: calc(var(--u) * .4) 0; }
 
-/* Schalter für den Songtext: da, wenn man ihn sucht, sonst nicht */
+/* Lyrics switch: there when you look for it, otherwise not */
 #words { position: absolute; z-index: 1; right: calc(var(--pad) + var(--u) * 6.4); top: calc(var(--u) * 2.1); width: calc(var(--u) * 3.4); height: calc(var(--u) * 3.4); display: grid; place-items: center; border-radius: 50%; opacity: .26; transition: opacity .4s linear; }
 #words[hidden] { display: none; }
 #words svg { width: calc(var(--u) * 1.6); fill: #fff; }
 #words:hover { opacity: .9; }
 #now.still #words { opacity: 0; }
 
-/* Als Nächstes */
+/* Up next */
 #next { position: absolute; z-index: 1; right: var(--pad); bottom: calc(var(--u) * 2.6); max-width: calc(var(--u) * 27); transition: opacity .6s linear; pointer-events: none; }
 #next[hidden] { display: none; }
 #next button, #next li { display: flex; align-items: center; gap: calc(var(--u) * .9); text-align: left; }
@@ -359,7 +362,7 @@ body[data-view='now'] #now { visibility: visible; opacity: 1; transition-delay: 
 #now:has(#next:hover) #lyrics { opacity: .2; }
 #next:has(ol:empty) ol { display: none; }
 #now.still #next { opacity: .45; }
-/* Aufgeklappt liegt die Warteschlange auf dunklem Grund, damit sie über dem Songtext lesbar bleibt */
+/* Unfolded, the queue gets a dark ground so it stays readable above the lyrics */
 #next::before { content: ''; position: absolute; inset: calc(var(--u) * -6) calc(var(--pad) * -1) calc(var(--u) * -2.6) calc(var(--u) * -9); z-index: -1; background: radial-gradient(farthest-side at 70% 60%, #000e 35%, transparent); opacity: 0; transition: opacity .25s linear; pointer-events: none; }
 #next:hover::before { opacity: 1; }
 
@@ -376,10 +379,10 @@ body[data-view='now'] #now { visibility: visible; opacity: 1; transition-delay: 
   #next { max-width: calc(100vw - var(--pad) * 2); }
 }
 
-/* Platz für den Mini-Player in den übrigen Ansichten */
+/* Space for the mini player in the other views */
 #pip { position: fixed; right: var(--pad); bottom: calc(var(--u) * 6.4); width: calc(var(--u) * 20); aspect-ratio: 16 / 9; visibility: hidden; }
 
-/* Optionen ----------------------------------------------------------- */
+/* Options ----------------------------------------------------------- */
 
 #scrim { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .2s linear; }
 body.sheet #scrim { opacity: .6; pointer-events: auto; }
@@ -394,7 +397,7 @@ body.sheet #scrim { opacity: .6; pointer-events: auto; }
 #sheet p { color: var(--dim); margin-bottom: calc(var(--u) * 1.8); white-space: pre-line; }
 #sheet .opt { margin-left: calc(var(--u) * -1.4); width: calc(100% + var(--u) * 2.8); }
 
-/* Öffnen: der Bildschirm wächst über den ganzen Raum ------------------ */
+/* Opening: the screen grows across the whole room ------------------ */
 
 #splash { position: fixed; inset: 0; visibility: hidden; display: grid; place-content: center; justify-items: center; gap: calc(var(--u) * 1.4); }
 #splash.on { visibility: visible; }
@@ -410,18 +413,19 @@ body.sheet #scrim { opacity: .6; pointer-events: auto; }
 #splash p { position: relative; color: #ffffffb8; min-height: 1.4em; opacity: 0; transition: opacity .3s linear; }
 #splash.slow p { opacity: 1; }
 
-/* Startanimation ------------------------------------------------------ */
+/* Startup animation ------------------------------------------------------ */
 
-#intro { position: fixed; inset: 0; z-index: 10; background: #000; display: grid; place-items: center; }
+#intro { position: fixed; inset: 0; z-index: 10; background: #000; display: grid; place-content: center; place-items: center; }
 #intro[hidden] { display: none; }
-#intro .glow { position: absolute; width: calc(var(--u) * 96); aspect-ratio: 1.6; background: radial-gradient(closest-side, #ff8a4ab0, #b32a1e55 45%, transparent); }
-#intro .tube { --c1: #ffc182; --c2: #b32a1e; --r: calc(var(--u) * 2.3); width: calc(var(--u) * 34); height: calc(var(--u) * 19.1); display: grid; place-items: center; background: none; }
-#intro .tube::before { opacity: 1; background: radial-gradient(120% 130% at 32% 22%, #ffd9a8, #ff8a4a 45%, #b32a1e); }
-#intro .n { position: static; overflow: visible; font-size: calc(var(--u) * 5); font-weight: 600; color: #1c0703; transition: none; }
+#intro .glow { position: absolute; width: calc(var(--u) * 96); aspect-ratio: 1.6; background: radial-gradient(closest-side, #ff8a4a80, #b32a1e40 45%, transparent); }
+#intro .mark { position: relative; width: calc(var(--u) * 20); }
+#intro .mark img { display: block; width: 100%; }
+#intro .mark i { position: absolute; left: 39.2%; top: 48.6%; width: 90%; aspect-ratio: 1; margin: -45%; border-radius: 50%; background: radial-gradient(closest-side, #fff, #ffe2b880 22%, transparent); mix-blend-mode: screen; }
+#intro .word { position: relative; width: calc(var(--u) * 19); margin-top: calc(var(--u) * 2.4); }
 #home { transition: opacity .18s linear, visibility 0s .18s; }
 body.intro #home, body.intro #room { opacity: 0; }
 
-/* Schnellmenü (eigenes Fenster am unteren Rand) ----------------------- */
+/* Quick menu (its own pane at the bottom edge) ----------------------- */
 
 body.bar { --u: max(.8vw, 10px); background: #0d100e; }
 #bar { position: absolute; inset: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u) * 1.1); padding: calc(var(--u) * 1.7) calc(var(--u) * 3); animation: rise .2s var(--ease); }
@@ -440,7 +444,7 @@ body.bar { --u: max(.8vw, 10px); background: #0d100e; }
 #bar .act.f { background: var(--text); color: #000; }
 #bar .gap { flex: 1; }
 
-/* Schnell wechseln: dieselbe Seite, als Karte in der Fenstermitte */
+/* Quick switch: same page, as a card in the middle of the window */
 #switch { display: none; }
 body.switching #bar { display: none; }
 body.switching #switch { --u: min(10px, 2.2vw); position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: calc(var(--u) * 1.6); padding: 0 calc(var(--u) * 2.4); background: #0d100e; }

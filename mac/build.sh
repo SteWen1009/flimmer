@@ -1,33 +1,33 @@
 #!/bin/bash
-# Baut out/Flimmer.app und out/Flimmer.dmg für Apple-Chips und Intel. Braucht nur die Xcode-Werkzeuge.
+# Builds out/Flimmer.app and out/Flimmer.dmg for Apple silicon and Intel. Needs only the Xcode tools.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=$(tr -d '[:space:]' < version.txt)
-paket=out/Flimmer.app
-rm -rf out; mkdir -p "$paket/Contents/MacOS" "$paket/Contents/Resources" out/bau
+bundle=out/Flimmer.app
+rm -rf out; mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources" out/build
 
-for chip in arm64 x86_64; do
-  swiftc -O -swift-version 5 -target $chip-apple-macos13.0 -module-name Flimmer -o out/bau/$chip mac/*.swift
+for arch in arm64 x86_64; do
+  swiftc -O -swift-version 5 -target $arch-apple-macos13.0 -module-name Flimmer -o out/build/$arch mac/*.swift
 done
-lipo -create out/bau/arm64 out/bau/x86_64 -output "$paket/Contents/MacOS/Flimmer"
+lipo -create out/build/arm64 out/build/x86_64 -output "$bundle/Contents/MacOS/Flimmer"
 
-cp -R app/ui app/inject "$paket/Contents/Resources/"
-sed "s/@VERSION@/$version/" mac/Info.plist > "$paket/Contents/Info.plist"
+cp -R app/ui app/inject "$bundle/Contents/Resources/"
+sed "s/@VERSION@/$version/" mac/Info.plist > "$bundle/Contents/Info.plist"
 
-mkdir out/bau/Flimmer.iconset
-for g in 16 32 128 256 512; do
-  sips -z $g $g mac/icon.png --out out/bau/Flimmer.iconset/icon_${g}x$g.png > /dev/null
-  sips -z $((g * 2)) $((g * 2)) mac/icon.png --out out/bau/Flimmer.iconset/icon_${g}x$g@2x.png > /dev/null
+mkdir out/build/Flimmer.iconset
+for size in 16 32 128 256 512; do
+  sips -z $size $size brand/app-icon-mac.png --out out/build/Flimmer.iconset/icon_${size}x$size.png > /dev/null
+  sips -z $((size * 2)) $((size * 2)) brand/app-icon-mac.png --out out/build/Flimmer.iconset/icon_${size}x$size@2x.png > /dev/null
 done
-iconutil -c icns out/bau/Flimmer.iconset -o "$paket/Contents/Resources/Flimmer.icns"
+iconutil -c icns out/build/Flimmer.iconset -o "$bundle/Contents/Resources/Flimmer.icns"
 
-# Ohne bezahltes Entwicklerkonto nur lokal signiert, darum fragt macOS beim ersten Öffnen nach
-codesign --force --sign - "$paket"
-codesign --verify --deep --strict "$paket"
+# Without a paid developer account the app is only signed locally, so macOS asks when it is first opened
+codesign --force --sign - "$bundle"
+codesign --verify --deep --strict "$bundle"
 
-mkdir out/bau/dmg
-cp -R "$paket" out/bau/dmg/
-ln -s /Applications out/bau/dmg/Programme
-for versuch in 1 2 3; do hdiutil create -quiet -volname Flimmer -srcfolder out/bau/dmg -ov -format UDZO out/Flimmer.dmg && break; sleep 5; done
-rm -rf out/bau
+mkdir out/build/dmg
+cp -R "$bundle" out/build/dmg/
+ln -s /Applications out/build/dmg/Applications
+for attempt in 1 2 3; do hdiutil create -quiet -volname Flimmer -srcfolder out/build/dmg -ov -format UDZO out/Flimmer.dmg && break; sleep 5; done
+rm -rf out/build
 ls -lh out

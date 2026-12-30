@@ -14,8 +14,8 @@ using Microsoft.Web.WebView2.Core;
 namespace Flimmer
 {
     /// <summary>
-    /// Holt zu jeder App das offizielle Icon direkt vom Dienst, so wie ein Browser es für
-    /// Lesezeichen tut, und legt es lokal ab. Ein selbst gewähltes Logo hat immer Vorrang.
+    /// Fetches each app's official icon straight from the service, like a browser does for
+    /// bookmarks, and stores it locally. A logo you picked yourself always wins.
     /// </summary>
     internal static class Icons
     {
@@ -49,14 +49,14 @@ namespace Flimmer
         internal static void SetOwn(string id, string file)
         {
             var data = File.ReadAllBytes(file);
-            if (data.Length > 8 * 1024 * 1024 || Mime(data) == null) throw new InvalidDataException("Kein lesbares Bild: " + file);
+            if (data.Length > 8 * 1024 * 1024 || Mime(data) == null) throw new InvalidDataException("Not a readable picture: " + file);
             Directory.CreateDirectory(Dir);
             File.WriteAllBytes(Own(id), data);
         }
 
         internal static void Reset(string id) { if (IsOwn(id)) File.Delete(Own(id)); }
 
-        /// <summary>Oberfläche nennt Apps samt Adresse; was schon da ist, wird sofort gemeldet.</summary>
+        /// <summary>The interface names apps and addresses; whatever is already there is reported at once.</summary>
         internal static void Request(Dictionary<string, object> m, Action<string> done)
         {
             if (!m.TryGetValue("apps", out var o) || !(o is IEnumerable list)) return;
@@ -98,7 +98,7 @@ namespace Flimmer
             finally { Slots.Release(); lock (Busy) Busy.Remove(id); }
         }
 
-        /// <summary>Zweiter Weg: Ist die App offen, nennt die Seite selbst ihre Icons.</summary>
+        /// <summary>Second way: when the app is open, the page names its own icons.</summary>
         internal static async void FromPage(string id, CoreWebView2 core, Action<string> done)
         {
             if (File.Exists(Web(id)) && new FileInfo(Web(id)).Length > 1500) return;
@@ -158,13 +158,13 @@ namespace Flimmer
                             var purpose = i.Str("purpose");
                             if (purpose == "monochrome" || !Uri.TryCreate(c.Url, i.Str("src"), out var src)) continue;
                             var size = SizeOf(i.Str("sizes"), i.Str("sizes") == "any" ? 400 : 48);
-                            // Maskable-Icons haben viel Rand, darum nur zweite Wahl
+                            // Maskable icons have wide margins, so they are only second choice
                             found.Add(new Candidate(src, purpose.Contains("maskable") && !purpose.Contains("any") ? size / 3 : size));
                         }
                 }
                 catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException || e is ArgumentException || e is InvalidOperationException) { }
             }
-            // Am besten passt etwas um 512 Pixel: scharf, aber kein Riesenbild.
+            // Around 512 pixels fits best: sharp, but not huge.
             foreach (var c in found.Where(c => !c.Manifest).OrderByDescending(c => Math.Min(c.Size, 512)).ThenBy(c => c.Size).Take(8))
             {
                 try

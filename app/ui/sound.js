@@ -1,5 +1,5 @@
-// Navigationstöne, komplett im Code erzeugt (keine Sounddateien).
-// Klangidee: ein Finger auf Filz. Tief, kurz, immer gleich hoch, eher gespürt als gehört.
+// Navigation sounds, made entirely in code (no sound files).
+// The idea: a finger on felt. Low, short, always the same pitch, felt more than heard.
 
 let ctx = null;
 let graph = null;
@@ -22,7 +22,7 @@ function buildGraph(ac, level) {
   const comp = ac.createDynamicsCompressor();
   comp.threshold.value = -14;
   comp.ratio.value = 4;
-  // Alles Spitze bleibt draußen
+  // Keep everything sharp out
   const soft = ac.createBiquadFilter();
   soft.type = 'lowpass';
   soft.frequency.value = 2600;
@@ -45,7 +45,7 @@ function ensure() {
   return true;
 }
 
-// Ein Anschlag: tiefer Sinus, der leicht absackt, dazu ein Hauch Filz.
+// One tap: a low sine that sinks slightly, plus a hint of felt.
 function tap(g, t, freq, { len = 0.05, gain = 0.1, felt = 0.012, room = false } = {}) {
   const { ac } = g;
   for (const [mul, part] of [[1, 1], [2, 0.22]]) {
@@ -72,7 +72,7 @@ function tap(g, t, freq, { len = 0.05, gain = 0.1, felt = 0.012, room = false } 
   n.stop(t + 0.03);
 }
 
-// Startanimation: Die Röhre geht an, ein warmer Akkord hellt langsam auf und verklingt.
+// Startup animation: the lamp goes on, a warm chord slowly brightens and fades.
 function glow(g, t) {
   const { ac } = g;
   const bright = ac.createBiquadFilter();
@@ -83,7 +83,7 @@ function glow(g, t) {
   bright.frequency.exponentialRampToValueAtTime(400, t + 3.2);
   bright.connect(g.out);
   bright.connect(g.room);
-  // D und A tief, darüber Fis und E: offen und ruhig
+  // Low D and A, F sharp and E above: open and calm
   [[73.4, 0.13, 0], [110, 0.1, 0.05], [146.8, 0.075, 0.12], [185, 0.05, 0.3], [220, 0.045, 0.4], [329.6, 0.032, 0.62]].forEach(([f, level, late], i) => {
     for (const drift of [-2.5, 2.5]) {
       const o = ac.createOscillator(), e = ac.createGain();
@@ -117,13 +117,13 @@ let lastMove = 0;
 export function play(name) {
   if (!enabled || !SOUNDS[name] || !ensure()) return;
   if (ctx.state === 'suspended') ctx.resume();
-  // Beim schnellen Durchscrollen noch leiser, sonst wird daraus ein Rattern
+  // Even quieter when scrolling fast, otherwise it becomes a rattle
   const t = performance.now(), fast = name === 'move' && t - lastMove < 190;
   if (name === 'move') lastMove = t;
   SOUNDS[name](graph, ctx.currentTime + 0.005, fast);
 }
 
-/** Bricht ab, was gerade klingt (übersprungene Startanimation). */
+/** Stops whatever is sounding (skipped startup animation). */
 export function hush() {
   if (!ctx) return;
   const old = graph;
@@ -138,7 +138,7 @@ export function configureSound(on, percent) {
   if (graph) graph.out.gain.setTargetAtTime(volume, ctx.currentTime, 0.02);
 }
 
-// Für den Test: rendert einen Ton offline und liefert Spitze, Dauer und Tonhöhe.
+// For the tests: renders a sound offline and returns peak, length and pitch.
 export async function measure(name, arg) {
   const ac = new OfflineAudioContext(2, 48000 * 5, 48000);
   SOUNDS[name](buildGraph(ac, 1), 0.01, arg);

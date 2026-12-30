@@ -1,7 +1,7 @@
 import Cocoa
 
-/// Holt zu jeder App das offizielle Icon direkt vom Dienst, so wie ein Browser es für
-/// Lesezeichen tut, und legt es lokal ab. Ein selbst gewähltes Logo hat immer Vorrang.
+/// Fetches each app's official icon straight from the service, like a browser does for
+/// bookmarks, and stores it locally. A logo you picked yourself always wins.
 enum Icons {
     private static let dir = Paths.data.appendingPathComponent("Icons")
     private static var busy = Set<String>()
@@ -28,13 +28,13 @@ enum Icons {
     static func read(_ id: String) -> Data? { pick(id).flatMap { try? Data(contentsOf: $0) } }
 
     static func setOwn(_ id: String, _ file: URL) {
-        guard let d = try? Data(contentsOf: file), d.count <= 8 * 1024 * 1024, mime(d) != nil else { return Log.write("Kein lesbares Bild: \(file.path)") }
+        guard let d = try? Data(contentsOf: file), d.count <= 8 * 1024 * 1024, mime(d) != nil else { return Log.write("Not a readable picture: \(file.path)") }
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         try? d.write(to: ownFile(id))
     }
     static func reset(_ id: String) { try? FileManager.default.removeItem(at: ownFile(id)) }
 
-    /// Oberfläche nennt Apps samt Adresse; was schon da ist, wird sofort gemeldet.
+    /// The interface names apps and addresses; whatever is already there is reported at once.
     @MainActor static func request(_ m: Obj, _ done: @escaping (String) -> Void) {
         for x in m["apps"] as? [Obj] ?? [] {
             let id = safe(x.str("id"))
@@ -69,7 +69,7 @@ enum Icons {
         return await fetch(id, found)
     }
 
-    /// Zweiter Weg: Ist die App offen, nennt die Seite selbst ihre Icons.
+    /// Second way: when the app is open, the page names its own icons.
     @MainActor static func fromPage(_ v: AppView, _ done: @escaping (String) -> Void) {
         let id = v.info.id
         if let size = (try? FileManager.default.attributesOfItem(atPath: webFile(id).path))?[.size] as? Int, size > 1500 { return }
@@ -112,11 +112,11 @@ enum Icons {
                 let purpose = i.str("purpose")
                 guard purpose != "monochrome", let u = URL(string: i.str("src"), relativeTo: c.url)?.absoluteURL else { continue }
                 let size = sizeOf(i.str("sizes"), i.str("sizes") == "any" ? 400 : 48)
-                // Maskable-Icons haben viel Rand, darum nur zweite Wahl
+                // Maskable icons have wide margins, so they are only second choice
                 found.append(Candidate(url: u, size: purpose.contains("maskable") && !purpose.contains("any") ? size / 3 : size))
             }
         }
-        // Am besten passt etwas um 512 Pixel: scharf, aber kein Riesenbild.
+        // Around 512 pixels fits best: sharp, but not huge.
         let best = found.filter { !$0.manifest }.sorted { (min($0.size, 512), -$0.size) > (min($1.size, 512), -$1.size) }
         for c in best.prefix(8) {
             guard let (d, _) = await get(c.url), d.count >= 100, d.count <= 1500 * 1024, mime(d) != nil else { continue }

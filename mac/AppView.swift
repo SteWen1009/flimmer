@@ -10,7 +10,7 @@ struct AppInfo {
         guard d.str("id") != "", let u = URL(string: d.str("url")), u.scheme == "https" || u.scheme == "http", u.host != nil else { return nil }
         id = d.str("id"); url = u; nav = d.str("nav"); player = d.str("player"); native = d.str("native")
         music = d.bool("music"); hint = d.bool("hint")
-        // Suchergebnisse: nur auf der Seite des Dienstes selbst
+        // Search results: only on the service's own site
         if let g = URL(string: d.str("go")), g.scheme == "https", AppInfo.sameSite(g.host, u.host) { go = g; fill = d.str("fill") }
     }
 
@@ -20,9 +20,9 @@ struct AppInfo {
     }
 }
 
-/// Eine geöffnete App: Netflix, Spotify und so weiter.
+/// An open app: Netflix, Spotify and so on.
 @MainActor final class AppView: WebPane {
-    // YouTube liefert die Fernseh-Ansicht nur an Geräte, die sich wie ein Fernseher melden.
+    // YouTube serves the TV view only to devices that identify as a TV.
     private static let tvAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Cobalt/27.lts.3.1040976-gold (unlike Gecko) v8/13.8.258.54-jit gles Starboard/18, Flimmer_DESKTOP_x8664_2026/1.0 (Flimmer, Mac) at.wenzi.flimmer/1.0"
 
     let info: AppInfo
@@ -44,7 +44,7 @@ struct AppInfo {
     init(_ i: AppInfo) { info = i }
 
     var isTv: Bool { info.nav == "tv" }
-    /// Stelle im Lied oder Video, rechnet seit der letzten Meldung der Seite weiter.
+    /// Position in the song or video, keeps counting since the page's last report.
     var now: Double { position + (playing ? Date().timeIntervalSince(positionAt) : 0) }
 
     func start(in root: NSView) {
@@ -80,7 +80,7 @@ struct AppInfo {
     func canMini() async -> Bool { await yes("!!(window.__flimmer&&window.__flimmer.canMini())", timeout: 1.2) }
     @discardableResult func mini(_ on: Bool) async -> Bool { await yes("window.__flimmer?window.__flimmer.mini(\(on)):false", timeout: 1.2) }
 
-    /// Öffnet eine andere Seite der laufenden App, bei Spotify ohne die Musik zu unterbrechen.
+    /// Opens another page of the running app, on Spotify without interrupting the music.
     func go(_ url: URL) async {
         if info.id == "spotify", web.url?.host == "open.spotify.com" {
             let path = url.absoluteString.replacingOccurrences(of: "https://open.spotify.com", with: "")
@@ -99,7 +99,7 @@ struct AppInfo {
         case "media":
             let was = playing
             playing = m.bool("playing")
-            if info.music, was, !playing, inBackground, Date().timeIntervalSince(lastCommand) > 5 { Log.write("\(info.id) hat pausiert, ohne dass Flimmer es wollte.") }
+            if info.music, was, !playing, inBackground, Date().timeIntervalSince(lastCommand) > 5 { Log.write("\(info.id) paused although Flimmer did not ask for it.") }
             position = max(0, m.num("pos")); positionAt = Date()
             duration = Int(max(0, min(360000, m.num("dur"))))
             seek = m.bool("seek")
@@ -121,7 +121,7 @@ struct AppInfo {
         run("window.__flimmer&&window.__flimmer.cmd('\(cmd)')")
     }
 
-    /// Zeigt kurz, mit welchen Tasten man die App wieder verlässt.
+    /// Shows briefly which keys leave the app.
     func hint() { run("window.__flimmerLeave&&window.__flimmerLeave.hint()") }
 
     func enter() {
@@ -133,15 +133,15 @@ struct AppInfo {
     func leave() {
         if closed { return }
         inBackground = true
-        // Musik-Apps bleiben für die Seite sichtbar (neben dem Fenster), sonst bremst der Browser sie aus.
+        // Music apps stay visible to the page (next to the window), otherwise the browser throttles them.
         box.isHidden = !info.music
         if !info.music {
             run("window.__flimmer&&window.__flimmer.leave()")
-            web.pauseAllMediaPlayback(completionHandler: nil)      // auch Player in Rahmen
+            web.pauseAllMediaPlayback(completionHandler: nil)      // players inside frames, too
         }
     }
 
-    // Vollbild der Seite. WebKit legt es in ein eigenes Fenster, darum muss es vor dem Verlassen weg.
+    // Page fullscreen. WebKit puts it into its own window, so it has to go before leaving.
     var isFull: Bool { web != nil && web.fullscreenState != .notInFullscreen }
     func leaveFullscreen() async {
         guard isFull else { return }
@@ -151,11 +151,11 @@ struct AppInfo {
             web?.closeAllMediaPresentations(completionHandler: nil)
             await until(2.5) { !self.isFull }
         }
-        if isFull { Log.write("\(info.id): Vollbild ließ sich nicht verlassen, Zustand \(web?.fullscreenState.rawValue ?? -1)") }
+        if isFull { Log.write("\(info.id): could not leave fullscreen, state \(web?.fullscreenState.rawValue ?? -1)") }
     }
 
     func key(_ name: String) {
-        // Vom Controller: als Tastendruck an die Seite
+        // From the controller: passed to the page as a key press
         let codes: [String: (UInt16, String)] = ["Enter": (36, "\r"), "Escape": (53, "\u{1b}"), "ArrowLeft": (123, "\u{F702}"), "ArrowRight": (124, "\u{F703}"), "ArrowDown": (125, "\u{F701}"), "ArrowUp": (126, "\u{F700}")]
         guard let (code, text) = codes[name], let w = web?.window else { return }
         for type in [NSEvent.EventType.keyDown, .keyUp] {
@@ -178,7 +178,7 @@ struct AppInfo {
     override func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { problem(error as NSError) }
     override func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { problem(error as NSError) }
     override func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        Log.write("\(info.id): Seite abgestürzt")
+        Log.write("\(info.id): page crashed")
         failed("ist abgestürzt. Öffne es einfach nochmal.")
     }
 
@@ -197,7 +197,7 @@ struct AppInfo {
         }
     }
 
-    // Neue Fenster: Anmeldungen (Google, Apple, Facebook ...) erscheinen als Karte über der App
+    // New windows: sign-ins (Google, Apple, Facebook ...) appear as a card above the app
     override func webView(_ webView: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures f: WKWindowFeatures) -> WKWebView? {
         let url = a.request.url
         let blank = url == nil || url!.absoluteString == "" || url!.scheme == "about"
@@ -217,7 +217,7 @@ struct AppInfo {
     override func webViewDidClose(_ webView: WKWebView) { command(["t": "goHome"]) }
 }
 
-/// Anmeldefenster als Karte über der App. Zeigt die Adresse, damit man sieht, wo man sein Passwort eingibt.
+/// Sign-in window as a card above the app. Shows the address so you can see where you enter your password.
 @MainActor final class PopupPane: WebPane {
     private let card = PaneView()
     private let address = NSTextField(labelWithString: "")

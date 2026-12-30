@@ -1,16 +1,16 @@
 import Cocoa
 import WebKit
 
-/// Das Fenster: Startbildschirm, offene Apps und Schnellmenü übereinander.
+/// The window: home screen, open apps and quick menu on top of each other.
 @MainActor final class Stage: NSObject, NSWindowDelegate {
     let window: NSWindow
     let root = RootView()
     let shell = ShellPane(), bar = ShellPane()
     private(set) var apps: [String: AppView] = [:]
-    private var order: [String] = []          // Reihenfolge des Öffnens
-    private var recent: [String] = [""]       // zuletzt gesehen zuerst, "" ist der Startbildschirm
+    private var order: [String] = []          // order of opening
+    private var recent: [String] = [""]       // last seen first, "" is the home screen
     private(set) var current: AppView?
-    private(set) var mini: AppView?           // Video, das klein weiterläuft
+    private(set) var mini: AppView?           // video that keeps playing in the corner
     private var miniSlot = CGRect.zero
     private var opening: String?
     private var leaving = false, barReady = false, barHeight: CGFloat = 0, front = 0, started = false
@@ -21,7 +21,7 @@ import WebKit
     final class RootView: NSView {
         var resized: () -> Void = {}
         override var isFlipped: Bool { true }
-        override func keyDown(with event: NSEvent) {}      // sonst piept der Mac bei jeder Taste, die eine Seite nicht braucht
+        override func keyDown(with event: NSEvent) {}      // otherwise the Mac beeps at every key a page doesn't need
         override func setFrameSize(_ s: NSSize) { super.setFrameSize(s); resized() }
     }
 
@@ -61,7 +61,7 @@ import WebKit
         }
     }
 
-    // Ebenen -------------------------------------------------------------------------------
+    // Layers -------------------------------------------------------------------------------
 
     private func sort() {
         root.sortSubviews({ a, b, _ in
@@ -77,7 +77,7 @@ import WebKit
         guard size.width > 1, size.height > 1 else { return }
         shell.box.frame = root.bounds
         for v in apps.values where v !== mini {
-            // Musik im Hintergrund liegt neben dem Fenster: für die Seite sichtbar, aber ohne Mauszeiger
+            // Background music sits next to the window: visible to the page, but without the mouse
             v.box.frame = v === current || opening == v.info.id || v.box.isHidden ? root.bounds : root.bounds.offsetBy(dx: -size.width - 100, dy: 0)
         }
         placeBar()
@@ -97,7 +97,7 @@ import WebKit
         }
     }
 
-    // Nachrichten der Oberfläche ---------------------------------------------------
+    // Messages from the interface ---------------------------------------------------
 
     private func shellMessage(_ m: Obj) {
         switch m.str("t") {
@@ -161,7 +161,7 @@ import WebKit
         ["id": v.info.id, "playing": v.playing, "title": v.title, "artist": v.artist, "art": v.art, "icon": Icons.stamp(v.info.id), "own": Icons.isOwn(v.info.id)]
     }
 
-    // Apps öffnen und verlassen ------------------------------------------------------
+    // Opening and leaving apps ------------------------------------------------------
 
     func open(_ info: AppInfo) {
         opening = info.id
@@ -194,7 +194,7 @@ import WebKit
                 broadcast()
                 await until(9) { v.ready || v.closed }
             } else if let go = info.go { await view!.go(go) }
-            // Der wachsenden Kachel Zeit geben, sonst reißt die Animation ab.
+            // Give the growing tile time, otherwise the animation breaks off.
             await pause(max(0, 0.46 - Date().timeIntervalSince(begin)))
             guard opening == info.id, let v = view, !v.closed else { return }
             show(v)
@@ -203,7 +203,7 @@ import WebKit
         }
     }
 
-    /// Apple TV: gekaufte Filme gibt es nur in Apples App, die auf jedem Mac schon da ist.
+    /// Apple TV: purchased films exist only in Apple's app, which every Mac already has.
     private func openExternal(_ info: AppInfo) {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.TV") else { return goHome(info.id, "ließ sich nicht starten.") }
         stopMini()
@@ -235,7 +235,7 @@ import WebKit
         Icons.fromPage(view) { [weak self] in self?.sendIcon($0) }
     }
 
-    // Mini-Player -----------------------------------------------------------------------
+    // Mini player -----------------------------------------------------------------------
 
     private func stopMini() {
         guard let v = mini else { return }
@@ -255,11 +255,11 @@ import WebKit
         if current == nil {
             if opening != nil || r.width < 20 { toBack(v); return }
         } else {
-            // Über Spotify und Co.: unten rechts, aber nicht auf deren Bedienleiste
+            // Above Spotify and others: bottom right, but not on top of their control bar
             let w = min(size.width * 0.46, max(260, min(440, size.width * 0.2)))
             r = CGRect(x: size.width - w - 24, y: size.height - w * 9 / 16 - (barOpen ? bar.box.frame.height + 16 : 112), width: w, height: w * 9 / 16)
         }
-        // Mit verkleinertem Zoom merkt die Seite nichts vom kleinen Feld und baut sich nicht um.
+        // With a smaller zoom the page doesn't notice the small pane and keeps its layout.
         v.web.pageZoom = max(0.05, r.width / max(size.width, 1))
         v.box.frame = r
         v.box.layer?.cornerRadius = 10
@@ -341,7 +341,7 @@ import WebKit
         }
     }
 
-    /// Hat die Seite das Video ausgetauscht (nächste Folge), den Mini-Player neu einschalten.
+    /// If the page swapped the video (next episode), turn the mini player on again.
     private func again(_ v: AppView) {
         Task {
             for _ in 0..<8 {
@@ -353,7 +353,7 @@ import WebKit
         }
     }
 
-    /// Zurück heißt: Vollbild verlassen, sonst eine Seite zurück, sonst zum Startbildschirm.
+    /// Back means: leave fullscreen, otherwise one page back, otherwise to the home screen.
     private func back(_ v: AppView) {
         if v.popup != nil { v.closePopup() }
         else if v.isFull { Task { await v.leaveFullscreen() } }
@@ -362,7 +362,7 @@ import WebKit
         else { home() }
     }
 
-    // Schnellmenü ----------------------------------------------------------------------
+    // Quick menu ----------------------------------------------------------------------
 
     func toggleBar() {
         if barOpen { hideBar(); current?.focus(); return }
@@ -397,12 +397,12 @@ import WebKit
         }
     }
 
-    // Schnell wechseln (ctrl + Tab) -------------------------------------------------------
+    // Quick switch (ctrl + Tab) -------------------------------------------------------
 
     private(set) var switching: Int?
     private var switchItems: [String] = []
 
-    /// Erster Druck öffnet die Auswahl, jeder weitere geht eins weiter. Loslassen von ctrl wechselt.
+    /// The first press opens the selection, each further one moves on. Releasing ctrl switches.
     func step(_ back: Bool) {
         if switching == nil {
             if opening != nil || leaving { return }
@@ -410,7 +410,7 @@ import WebKit
             if switchItems.count < 2 { shell.send(["t": "sound", "name": "edge"]); return }
             hideBar()
             switching = 0
-            // Ein kurzer Tipp wechselt sofort, die Auswahl erscheint erst beim Halten
+            // A short tap switches at once, the selection appears only while holding
             Task {
                 await pause(0.13)
                 guard let i = switching, barReady else { return }
@@ -444,7 +444,7 @@ import WebKit
         }
     }
 
-    // Tasten ------------------------------------------------------------------------------
+    // Keys ------------------------------------------------------------------------------
 
     private func handle(_ e: NSEvent) -> Bool {
         if NSApp.modalWindow != nil { return false }
@@ -486,17 +486,17 @@ import WebKit
 
     private func closeCurrent(_ e: NSEvent, _ always: Bool = false) -> Bool {
         if let v = current { return once(e) { self.closeApp(v.info.id) } }
-        return always ? once(e) { self.shell.send(["t": "pad", "key": "F4"]) } : false     // F4 kennt der Startbildschirm selbst
+        return always ? once(e) { self.shell.send(["t": "pad", "key": "F4"]) } : false     // the home screen handles F4 itself
     }
 
-    // Menüleiste
+    // Menu bar
     @objc func menuHome() { home() }
     @objc func menuClose() { if let current { closeApp(current.info.id) } }
     @objc func menuBar() { toggleBar() }
     @objc func menuReload() { current?.web.reload() }
     @objc func menuNext() { step(false); commitSwitch() }
 
-    // Fenster --------------------------------------------------------------------------------
+    // Window --------------------------------------------------------------------------------
 
     func windowWillClose(_ n: Notification) {
         timer?.invalidate()
@@ -522,7 +522,7 @@ import WebKit
         }
     }
 
-    // Icons und Updates ---------------------------------------------------------------------------
+    // Icons and updates ---------------------------------------------------------------------------
 
     private func sendIcon(_ id: String) { shell.send(["t": "icon", "id": id, "v": Icons.stamp(id), "own": Icons.isOwn(id)]) }
 

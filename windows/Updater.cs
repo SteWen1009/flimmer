@@ -12,8 +12,8 @@ using System.Windows.Forms;
 namespace Flimmer
 {
     /// <summary>
-    /// Updates über GitHub Releases: neueste Version nachsehen, Flimmer.exe laden, Prüfsumme
-    /// vergleichen, laufende Datei umbenennen, neue an ihren Platz, neu starten.
+    /// Updates through GitHub releases: look up the latest version, load Flimmer.exe, compare
+    /// the checksum, rename the running file, put the new one in place, restart.
     /// </summary>
     internal static class Updater
     {
@@ -61,10 +61,10 @@ namespace Flimmer
 
         internal static async Task InstallAsync(Action<int> progress)
         {
-            var r = latest ?? throw new InvalidOperationException("Kein Update bekannt.");
-            // Nur Dateien aus dem eigenen Repo, und nur mit passender Prüfsumme.
-            if (!r.Url.StartsWith("https://github.com/" + Repo + "/releases/download/", StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Unerwartete Download-Adresse.");
-            if (r.Hash.Length != 64) throw new InvalidOperationException("Das Release hat keine Prüfsumme.");
+            var r = latest ?? throw new InvalidOperationException("No update known.");
+            // Only files from our own repo, and only with a matching checksum.
+            if (!r.Url.StartsWith("https://github.com/" + Repo + "/releases/download/", StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Unexpected download address.");
+            if (r.Hash.Length != 64) throw new InvalidOperationException("The release has no checksum.");
 
             var exe = Application.ExecutablePath;
             var fresh = exe + ".neu";
@@ -89,13 +89,13 @@ namespace Flimmer
             string hash;
             using (var sha = SHA256.Create())
             using (var f = File.OpenRead(fresh)) hash = BitConverter.ToString(sha.ComputeHash(f)).Replace("-", "");
-            if (!hash.Equals(r.Hash, StringComparison.OrdinalIgnoreCase)) { File.Delete(fresh); throw new InvalidDataException("Die Prüfsumme des Updates stimmt nicht."); }
+            if (!hash.Equals(r.Hash, StringComparison.OrdinalIgnoreCase)) { File.Delete(fresh); throw new InvalidDataException("The checksum of the update does not match."); }
 
             Swap(exe, fresh);
             Process.Start(exe, "--warte " + Process.GetCurrentProcess().Id + " --aktualisiert");
         }
 
-        /// <summary>Eine laufende EXE lässt sich nicht überschreiben, aber umbenennen.</summary>
+        /// <summary>A running EXE can't be overwritten, but it can be renamed.</summary>
         internal static void Swap(string exe, string fresh)
         {
             var old = exe + ".alt";

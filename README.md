@@ -1,70 +1,80 @@
 <div align="center">
 
-<img src="windows/flimmer.svg" width="96" alt="">
+<a href="README.md"><img src="docs/lang-en-on.svg" alt="English" height="30"></a>&nbsp;
+<a href="README.de.md"><img src="docs/lang-de-off.svg" alt="Deutsch" height="30"></a>
 
-# Flimmer
+<br>
 
-**Netflix, YouTube, Spotify, Twitch und rund 60 weitere Dienste in einer App.**<br>
-Dunkel, schlicht und bedient wie Apple TV oder PlayStation.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/logo-dark.png">
+  <img src="brand/logo.png" width="260" alt="Flimmer">
+</picture>
 
-<a href="https://github.com/SteWen1009/flimmer/releases/latest/download/Flimmer.exe"><img src="docs/windows.svg" alt="Für Windows laden" height="64"></a>&nbsp;&nbsp;
-<a href="https://github.com/SteWen1009/flimmer/releases/latest/download/Flimmer.dmg"><img src="docs/mac.svg" alt="Für Mac laden" height="64"></a>
+**Netflix, YouTube, Spotify, Twitch and about 60 more services in one app.**<br>
+Dark, simple and controlled like Apple TV or PlayStation.
 
-[Alle Versionen und Neuigkeiten](https://github.com/SteWen1009/flimmer/releases)
+<a href="https://github.com/SteWen1009/flimmer/releases/latest/download/Flimmer.exe"><img src="docs/windows-en.svg" alt="Download for Windows" height="64"></a>&nbsp;&nbsp;
+<a href="https://github.com/SteWen1009/flimmer/releases/latest/download/Flimmer.dmg"><img src="docs/mac-en.svg" alt="Download for Mac" height="64"></a>
 
-<img src="docs/start.jpg" width="820" alt="Startbildschirm mit den Apps in einer Reihe, YouTube ist ausgewählt und leuchtet">
+[All versions and news](https://github.com/SteWen1009/flimmer/releases)
+
+<img src="docs/start.jpg" width="820" alt="Home screen with the apps in a row, YouTube is selected and lit">
 
 </div>
 
-## Installieren
+## Install
 
-Nur beim ersten Mal. Danach meldet sich Flimmer selbst, wenn es eine neue Version gibt: oben auf **Update installieren** klicken, fertig.
+Only once. After that Flimmer tells you when there is a new version: click **Update installieren** at the top, done.
+
+The app itself is in German for now.
 
 **Windows**
 
-1. `Flimmer.exe` laden und starten.
-2. Steht dort „Der Computer wurde durch Windows geschützt“: **Weitere Informationen**, dann **Trotzdem ausführen**.
-3. Bei der Frage nach der Installation auf **Ja**.
+1. Download `Flimmer.exe` and start it.
+2. If Windows says it protected your PC: **More info**, then **Run anyway**.
+3. Answer **Ja** (yes) when it asks about installing.
 
 **Mac**
 
-1. `Flimmer.dmg` laden, öffnen und Flimmer auf **Programme** ziehen.
-2. Flimmer aus dem Programme-Ordner starten. Beim ersten Mal hält macOS die App auf: auf **Fertig** klicken.
-3. **Systemeinstellungen → Datenschutz & Sicherheit** öffnen, ganz nach unten scrollen und bei Flimmer auf **Dennoch öffnen** klicken.
+1. Download `Flimmer.dmg`, open it and drag Flimmer to **Applications**.
+2. Start Flimmer from the Applications folder. The first time macOS stops it: click **Done**.
+3. Open **System Settings → Privacy & Security**, scroll to the bottom and click **Open Anyway** next to Flimmer.
 
-Beide Meldungen kommen, weil Flimmer kein bezahltes Zertifikat hat.
+Both messages appear because Flimmer has no paid certificate.
 
-## Was es kann
+## What it does
 
-<img src="docs/cover.jpg" width="820" alt="Großes Cover mit Songtext daneben und dem nächsten Lied unten rechts">
+<img src="docs/cover.jpg" width="820" alt="Big cover with lyrics next to it and the next song at the bottom right">
 
-- **Alles in einem Fenster:** Jede App läuft direkt in Flimmer, ohne Tabs und Adressleiste.
-- **Mini-Player:** Gehst du zur Startseite, läuft das Video klein weiter.
-- **Großes Cover:** Klick auf das Cover unten links. Bei Spotify mit Songtext und dem nächsten Lied.
-- **Suche:** Einfach lostippen und auswählen, wo gesucht wird.
-- **Schnell wechseln:** Strg + Tab halten und durch die offenen Apps springen.
-- **Eigene Apps:** Jede Webseite lässt sich als Kachel dazulegen.
+- **Everything in one window:** every app runs right inside Flimmer, without tabs or an address bar.
+- **Mini player:** when you go back to the home screen, the video keeps playing in the corner.
+- **Big cover:** click the cover at the bottom left. On Spotify it comes with lyrics and the next song.
+- **Search:** just start typing and pick where to search.
+- **Quick switch:** hold Ctrl + Tab and jump through the open apps.
+- **Purchased Apple TV films:** the Apple TV tile starts Apple's own app, no subscription needed.
+- **Your own apps:** any website can become a tile.
 
-## Tasten
+## Keys
 
 | | Windows | Mac |
 | --- | --- | --- |
-| Auswählen, öffnen | Pfeile, Enter | Pfeile, Enter |
-| Zur Startseite, die App bleibt offen | F2 | ⌘ S |
-| App schließen | F4 | ⌘ W |
-| Zwischen offenen Apps wechseln | Strg + Tab | ⌃ ⇥ |
-| Schnellmenü | F1 | ⌘ K |
-| Optionen zur Kachel | F3 oder Rechtsklick | ⌘ O oder Rechtsklick |
-| Wiedergabe pausieren (Startseite) | Leertaste | Leertaste |
-| Songtext ein und aus (großes Cover) | T | T |
-| Suche | lostippen | lostippen |
-| Neu laden | F5 | ⌘ R |
-| Vollbild oder Fenster | F11 | ⌃ ⌘ F |
+| Select, open | Arrows, Enter | Arrows, Enter |
+| Go home, the app stays open | F2 | ⌘ S |
+| Close the app | F4 | ⌘ W |
+| Switch between open apps | Ctrl + Tab | ⌃ ⇥ |
+| Quick menu | F1 | ⌘ K |
+| Tile options | F3 or right click | ⌘ O or right click |
+| Pause playback (home screen) | Space | Space |
+| Lyrics on and off (big cover) | T | T |
+| Back | Esc | Esc |
+| Search | just type | just type |
+| Reload | F5 | ⌘ R |
+| Fullscreen or window | F11 | ⌃ ⌘ F |
 
-Mit der Maus: In einer App an den oberen Rand fahren, dort erscheinen „Startseite“ und „Schließen“. Ein Xbox-Controller geht auch.
+With the mouse: move to the top edge inside an app, the buttons for going home and closing appear there. An Xbox controller works, too.
 
 ---
 
-Du willst mitbauen? [So ist Flimmer aufgebaut](docs/ENTWICKLUNG.md).
+Want to help build it? [This is how Flimmer works](docs/DEVELOPMENT.md).
 
-<sub>Flimmer gehört zu keinem der Dienste. Namen und Icons gehören ihren Inhabern, die Icons lädt die App direkt vom jeweiligen Dienst. Abos und Konten brauchst du wie gewohnt.</sub>
+<sub>Flimmer does not belong to any of the services. Names and icons belong to their owners, the app loads the icons straight from each service. You need your own subscriptions and accounts as usual.</sub>

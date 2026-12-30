@@ -9,14 +9,14 @@ using Microsoft.Web.WebView2.Core;
 
 namespace Flimmer
 {
-    /// <summary>Gemeinsame Browser-Umgebung. Alle Apps teilen sich ein Profil, Anmeldungen bleiben also erhalten.</summary>
+    /// <summary>Shared browser environment. All apps use one profile, so sign-ins are kept.</summary>
     internal static class Browser
     {
         internal static CoreWebView2Environment Env { get; private set; }
 
         internal static async Task StartAsync()
         {
-            // Der kleine native Lader muss als Datei vorliegen.
+            // The small native loader has to exist as a file.
             var dir = Path.Combine(Program.DataDir, "bin");
             Directory.CreateDirectory(dir);
             var dll = Path.Combine(dir, "WebView2Loader.dll");
@@ -26,8 +26,8 @@ namespace Flimmer
 
             var options = new CoreWebView2EnvironmentOptions
             {
-                // Videos dürfen ohne Mausklick starten: Mit Tastatur und Controller gibt es keinen.
-                // Musik darf im Hintergrund nicht gedrosselt oder schlafen gelegt werden.
+                // Videos may start without a click: with keyboard and controller there is none.
+                // Music must not be throttled or put to sleep in the background.
                 AdditionalBrowserArguments = "--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling " +
                     "--disable-renderer-backgrounding --disable-backgrounding-occluded-windows --disable-features=CalculateNativeWinOcclusion",
                 Language = CultureInfo.CurrentUICulture.Name,
@@ -37,7 +37,7 @@ namespace Flimmer
         }
     }
 
-    /// <summary>Ein Browserfeld ohne jede Browser-Oberfläche in einem eigenen Panel.</summary>
+    /// <summary>A browser pane without any browser interface in its own panel.</summary>
     internal class WebPane : IDisposable
     {
         internal readonly Panel Panel = new Panel { BackColor = Color.Black, Margin = Padding.Empty };
@@ -45,7 +45,7 @@ namespace Flimmer
         internal CoreWebView2 Core => Controller?.CoreWebView2;
         internal bool Disposed { get; private set; }
 
-        /// <summary>Taste, Strg, Alt. Liefert true, wenn Flimmer sie behandelt.</summary>
+        /// <summary>Key, Ctrl, Alt. Returns true if Flimmer handles it.</summary>
         internal Func<uint, bool, bool, bool> OnKey;
 
         internal async Task CreateAsync(Control parent)
@@ -66,7 +66,7 @@ namespace Flimmer
                 var alt = (Control.ModifierKeys & System.Windows.Forms.Keys.Alt) != 0;
                 if (e.PhysicalKeyStatus.WasKeyDown != 0)
                 {
-                    // Wiederholungen einer gehaltenen Taste nicht erneut auslösen
+                    // Don't trigger again when a held key repeats
                     if (e.VirtualKey == Keys.F1 || e.VirtualKey == Keys.F2 || e.VirtualKey == Keys.F4 || e.VirtualKey == Keys.F5 || e.VirtualKey == Keys.F11 || (e.VirtualKey == Keys.Tab && ctrl)) e.Handled = true;
                     return;
                 }
@@ -99,7 +99,7 @@ namespace Flimmer
             if (Core != null && !Disposed) Core.PostWebMessageAsJson(Json.Write(message));
         }
 
-        /// <summary>Schickt eine echte Taste an die Seite (für den Controller).</summary>
+        /// <summary>Sends a real key to the page (for the controller).</summary>
         internal async void PressKey(string key)
         {
             if (Core == null || Disposed || !KeyCodes.TryGetValue(key, out var code)) return;
@@ -134,7 +134,7 @@ namespace Flimmer
         }
     }
 
-    /// <summary>Startbildschirm und Schnellmenü: liefert die eingebetteten Seiten aus.</summary>
+    /// <summary>Home screen and quick menu: serves the embedded pages.</summary>
     internal sealed class ShellPane : WebPane
     {
         private const string Origin = "https://flimmer.example/";
@@ -147,7 +147,7 @@ namespace Flimmer
             Core.Settings.IsZoomControlEnabled = false;
             Core.AddWebResourceRequestedFilter(Origin + "*", CoreWebView2WebResourceContext.All);
             Core.WebResourceRequested += Serve;
-            // Diese Felder zeigen nur die eigenen Seiten, nie etwas aus dem Netz.
+            // These panes show only our own pages, never anything from the web.
             Core.NavigationStarting += (s, e) => { if (!e.Uri.StartsWith(Origin, StringComparison.Ordinal)) e.Cancel = true; };
             Core.NewWindowRequested += (s, e) => e.Handled = true;
             Core.WebMessageReceived += (s, e) =>
@@ -177,7 +177,7 @@ namespace Flimmer
                 return;
             }
             var type = path.EndsWith(".html") ? "text/html; charset=utf-8" : path.EndsWith(".css") ? "text/css; charset=utf-8"
-                : path.EndsWith(".js") ? "text/javascript; charset=utf-8" : "font/woff2";
+                : path.EndsWith(".js") ? "text/javascript; charset=utf-8" : path.EndsWith(".png") ? "image/png" : "font/woff2";
             const string csp = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:";
             e.Response = Browser.Env.CreateWebResourceResponse(stream, 200, "OK",
                 "Content-Type: " + type + "\r\nContent-Security-Policy: " + csp + "\r\nCache-Control: no-store");

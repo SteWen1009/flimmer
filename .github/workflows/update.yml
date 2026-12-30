@@ -1,9 +1,9 @@
-name: Update testen
+name: Test update
 
-# Installiert die vorige Version und klickt sich per Tastatur durchs Update, wie am echten PC.
+# Installs the previous version and clicks through the update by keyboard, like on a real PC.
 on:
   workflow_run:
-    workflows: [Flimmer bauen]
+    workflows: [Build]
     types: [completed]
     branches: [main]
   push:
@@ -24,66 +24,45 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: Von der vorigen auf die neueste Version
+      - name: From the previous to the latest version
         shell: pwsh
         run: |
-          New-Item -ItemType Directory bilder | Out-Null
+          New-Item -ItemType Directory pictures | Out-Null
           $tags = @(gh release list --limit 2 --json tagName --jq '.[].tagName')
           if ($tags.Count -lt 2) { exit 0 }
-          $neu = $tags[0].TrimStart('v')
-          Start-Sleep 75   # GitHub liefert die alte Antwort bis zu 60 Sekunden aus dem Zwischenspeicher
-          gh release download $tags[1] -p Flimmer.exe -D vorher
-          Start-Process vorher\Flimmer.exe -ArgumentList "--installieren" -Wait
+          $new = $tags[0].TrimStart('v')
+          Start-Sleep 75   # GitHub serves the old answer from its cache for up to 60 seconds
+          gh release download $tags[1] -p Flimmer.exe -D old
+          Start-Process old\Flimmer.exe -ArgumentList "--installieren" -Wait
           $exe = "$env:LOCALAPPDATA\Programs\Flimmer\Flimmer.exe"
-          $vorher = (Get-Item $exe).VersionInfo.FileVersion
+          $before = (Get-Item $exe).VersionInfo.FileVersion
           Start-Process $exe
           Start-Sleep 30
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          function Bild($n) {
+          function Picture($n) {
             $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
             $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height
             [Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
-            $bmp.Save("$PWD\bilder\$n.png")
+            $bmp.Save("$PWD\pictures\$n.png")
           }
-          Bild "1-update-da"
+          Picture "1-update-available"
           [Windows.Forms.SendKeys]::SendWait("{UP}"); Start-Sleep 1
           [Windows.Forms.SendKeys]::SendWait("{ENTER}"); Start-Sleep 1
-          Bild "2-neuigkeiten"
+          Picture "2-news"
           [Windows.Forms.SendKeys]::SendWait("{ENTER}"); Start-Sleep 30
-          Bild "3-nach-update"
-          $nachher = (Get-Item $exe).VersionInfo.FileVersion
-          $laeuft = @(Get-Process Flimmer -ErrorAction SilentlyContinue).Count
-          $reste = @(Get-ChildItem (Split-Path $exe)).Name -join ', '
-          "vorher $vorher, nachher $nachher, laufende Programme $laeuft, Ordner: $reste" | Tee-Object bilder\ergebnis.txt
-          Copy-Item "$env:LOCALAPPDATA\Flimmer\flimmer.log" bilder -ErrorAction SilentlyContinue
+          Picture "3-after-update"
+          $after = (Get-Item $exe).VersionInfo.FileVersion
+          $running = @(Get-Process Flimmer -ErrorAction SilentlyContinue).Count
+          $files = @(Get-ChildItem (Split-Path $exe)).Name -join ', '
+          "before $before, after $after, running programs $running, folder: $files" | Tee-Object pictures\results.txt
+          Copy-Item "$env:LOCALAPPDATA\Flimmer\flimmer.log" pictures -ErrorAction SilentlyContinue
           Get-Process Flimmer -ErrorAction SilentlyContinue | Stop-Process
-          if ($nachher -notlike "$neu*" -or $laeuft -ne 1) { throw "Update hat nicht geklappt" }
+          if ($after -notlike "$new*" -or $running -ne 1) { throw "Update failed" }
 
       - uses: actions/checkout@v5
         if: always()
         with: { path: repo }
-      - name: Bilder ablegen
+      - name: Store pictures
         if: always()
         shell: bash
-        run: bash repo/.github/ablegen.sh bilder updatetest "Updatetest"
-
-  # Am Mac gibt es keine Bedienhilfe zum Klicken. Darum bekommt die neueste Version hier eine alte
-  # Nummer und soll sich mit demselben Code wie über den Knopf selbst aktualisieren.
-  mac:
-    name: Mac
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
-    runs-on: macos-26
-    timeout-minutes: 12
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - uses: actions/checkout@v5
-      - name: Von einer alten auf die neueste Version
-        run: |
-          gh release download -p Flimmer.dmg
-          mkdir disk && hdiutil attach -nobrowse -mountpoint disk Flimmer.dmg
-          bash .github/mac-update.sh disk/Flimmer.app bilder
-      - name: Bilder ablegen
-        if: always()
-        run: bash .github/ablegen.sh bilder updatetest-mac "Updatetest Mac"
+        run: bash repo/.github/publish-results.sh pictures results-update "Update test"

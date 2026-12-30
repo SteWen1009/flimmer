@@ -1,4 +1,4 @@
-// Schnellmenü: liegt am unteren Rand über der laufenden App (F1).
+// Quick menu: sits at the bottom edge above the running app (F1).
 
 import { CATALOG } from './catalog.js';
 import { send, onMessage, keyName } from './host.js';
@@ -132,7 +132,7 @@ function build() {
   measure();
 }
 
-// Schmale Fenster brauchen mehrere Zeilen: Höhe an das Programm melden.
+// Narrow windows need several rows: report the height to the host program.
 let height = 0;
 function measure() {
   if (document.body.classList.contains('switching')) return;
@@ -165,7 +165,7 @@ addEventListener('keydown', (e) => {
 addEventListener('contextmenu', (e) => e.preventDefault());
 startPad((k) => key(k === 'Home' ? 'Escape' : k));
 
-// Schnell wechseln (Strg + Tab): zeigt die offenen Apps, gesteuert wird vom Programm aus.
+// Quick switch (Ctrl + Tab): shows the open apps, controlled by the host program.
 const sw = document.getElementById('switch');
 const HOME = { name: 'Startseite', light: '#aab4ae', deep: '#3a423e', ink: '#070908' };
 let choices = [];

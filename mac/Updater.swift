@@ -16,8 +16,8 @@ struct Fail: Error, CustomStringConvertible { let description: String; init(_ d:
     return text
 }
 
-/// Updates über GitHub Releases: neueste Version nachsehen, Flimmer.dmg laden, Prüfsumme
-/// vergleichen, Programm austauschen, neu starten.
+/// Updates through GitHub releases: look up the latest version, load Flimmer.dmg, compare
+/// the checksum, replace the app, restart.
 enum Updater {
     static let repo = "SteWen1009/flimmer"
     static let asset = "Flimmer.dmg"
@@ -31,11 +31,9 @@ enum Updater {
     static func check() async -> Release {
         var q = URLRequest(url: URL(string: "https://api.github.com/repos/\(repo)/releases/latest")!, cachePolicy: .reloadIgnoringLocalCacheData)
         q.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        // Nur für den Test auf GitHub: Dort teilen sich viele Rechner eine Adresse und damit das Kontingent
-        if let t = ProcessInfo.processInfo.environment["FLIMMER_TESTTOKEN"], t != "" { q.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization") }
         guard let (data, r) = try? await URLSession.shared.data(for: q), let h = r as? HTTPURLResponse else { return Release(state: "offline") }
         if h.statusCode == 404 { return Release(state: "none") }
-        guard h.statusCode == 200, let d = readJson(data) else { Log.write("Update-Abfrage: Status \(h.statusCode)"); return Release(state: "offline") }
+        guard h.statusCode == 200, let d = readJson(data) else { Log.write("Update check: Status \(h.statusCode)"); return Release(state: "offline") }
         let tag = d.str("tag_name").replacingOccurrences(of: "v", with: "")
         guard tag.range(of: #"^\d+(\.\d+)+$"#, options: .regularExpression) != nil else { return Release(state: "none") }
         guard newer(tag, than: version), let file = (d["assets"] as? [Obj])?.first(where: { $0.str("name") == asset }) else { return Release(state: "current", version: tag) }
@@ -47,14 +45,14 @@ enum Updater {
     }
 
     @MainActor static func install(_ progress: @escaping (Int) -> Void) async throws {
-        guard let r = latest else { throw Fail("Kein Update bekannt.") }
-        // Nur Dateien aus dem eigenen Repo, und nur mit passender Prüfsumme.
-        guard r.url.lowercased().hasPrefix("https://github.com/\(repo)/releases/download/".lowercased()), let url = URL(string: r.url) else { throw Fail("Unerwartete Download-Adresse.") }
-        guard r.hash.count == 64 else { throw Fail("Das Release hat keine Prüfsumme.") }
+        guard let r = latest else { throw Fail("No update known.") }
+        // Only files from our own repo, and only with a matching checksum.
+        guard r.url.lowercased().hasPrefix("https://github.com/\(repo)/releases/download/".lowercased()), let url = URL(string: r.url) else { throw Fail("Unexpected download address.") }
+        guard r.hash.count == 64 else { throw Fail("The release has no checksum.") }
 
         let here = Bundle.main.bundleURL
         let parent = here.deletingLastPathComponent()
-        guard FileManager.default.isWritableFile(atPath: parent.path) else { throw Fail("\(parent.path) ist nicht beschreibbar.") }
+        guard FileManager.default.isWritableFile(atPath: parent.path) else { throw Fail("\(parent.path) is not writable.") }
 
         let work = FileManager.default.temporaryDirectory.appendingPathComponent("flimmer-update-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
@@ -62,7 +60,7 @@ enum Updater {
         let dmg = work.appendingPathComponent(asset)
 
         let (bytes, answer) = try await URLSession.shared.bytes(from: url)
-        guard (answer as? HTTPURLResponse)?.statusCode == 200 else { throw Fail("Download abgelehnt.") }
+        guard (answer as? HTTPURLResponse)?.statusCode == 200 else { throw Fail("Download refused.") }
         var data = Data(), shown = -1
         data.reserveCapacity(Int(r.size))
         for try await b in bytes {
@@ -73,7 +71,7 @@ enum Updater {
             }
         }
         progress(100)
-        guard SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == r.hash.lowercased() else { throw Fail("Die Prüfsumme des Updates stimmt nicht.") }
+        guard SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == r.hash.lowercased() else { throw Fail("The checksum of the update does not match.") }
         try data.write(to: dmg)
 
         let disk = work.appendingPathComponent("disk")
@@ -84,7 +82,7 @@ enum Updater {
         try? FileManager.default.removeItem(at: fresh)
         try runTool("/usr/bin/ditto", disk.appendingPathComponent("Flimmer.app").path, fresh.path)
         try runTool("/usr/bin/codesign", "--verify", "--deep", fresh.path)
-        guard Bundle(url: fresh)?.bundleIdentifier == Bundle.main.bundleIdentifier else { throw Fail("Falsches Programm im Update.") }
+        guard Bundle(url: fresh)?.bundleIdentifier == Bundle.main.bundleIdentifier else { throw Fail("Wrong app inside the update.") }
 
         let old = parent.appendingPathComponent(".Flimmer-alt.app")
         try? FileManager.default.removeItem(at: old)
@@ -107,8 +105,8 @@ enum Updater {
     }
 }
 
-/// Startet jemand Flimmer direkt aus dem Download, bietet es an, in den Programme-Ordner zu ziehen.
-/// Nur von dort kann es sich später selbst aktualisieren.
+/// If someone starts Flimmer straight from the download, it offers to move to the Applications folder.
+/// Only from there can it update itself later.
 enum Installer {
     static var justUpdated = false
     static var isInstalled: Bool {
@@ -116,7 +114,7 @@ enum Installer {
         return p.hasPrefix("/Applications/") || p.hasPrefix(NSHomeDirectory() + "/Applications/")
     }
 
-    /// Liefert true, wenn dieser Prozess sich beenden soll.
+    /// Returns true if this process should quit.
     @MainActor static func offer() -> Bool {
         if isInstalled { return false }
         let a = NSAlert()

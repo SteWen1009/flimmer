@@ -8,9 +8,9 @@ using System.Windows.Forms;
 namespace Flimmer
 {
     /// <summary>
-    /// Eine eigenständige Windows-App, die Flimmer startet statt einbettet. Gebraucht für Apple TV:
-    /// Gekaufte und geliehene Filme gibt es nur in Apples App, nicht auf der Webseite.
-    /// Solange sie vorne ist, gehören F2 und F4 Flimmer (zurück bzw. schließen).
+    /// A standalone Windows app that Flimmer starts instead of embedding. Needed for Apple TV:
+    /// purchased and rented films exist only in Apple's app, not on the website.
+    /// While it is in front, F2 and F4 belong to Flimmer (back and close).
     /// </summary>
     internal sealed class ExternalApp : IDisposable
     {
@@ -26,7 +26,7 @@ namespace Flimmer
 
         internal IntPtr Window { get { process.Refresh(); return process.HasExited ? IntPtr.Zero : process.MainWindowHandle; } }
 
-        /// <summary>Sucht eine installierte Store-App anhand des Anfangs ihrer Kennung.</summary>
+        /// <summary>Finds an installed Store app by the beginning of its id.</summary>
         internal static string Find(string prefix)
         {
             dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application"));
@@ -45,17 +45,17 @@ namespace Flimmer
             return (int)pid;
         }
 
-        /// <summary>Wartet auf das Fenster und legt es genau dorthin, wo Flimmer ist.</summary>
+        /// <summary>Waits for the window and puts it exactly where Flimmer is.</summary>
         internal static async Task<ExternalApp> AttachAsync(string id, int pid, Form form, bool fullscreen)
         {
             var app = new ExternalApp(id, Process.GetProcessById(pid), form.Handle);
             for (var i = 0; i < 150 && app.Window == IntPtr.Zero; i++)
             {
-                if (app.process.HasExited) throw new InvalidOperationException("Die App hat sich gleich wieder beendet.");
+                if (app.process.HasExited) throw new InvalidOperationException("The app quit again right away.");
                 await Task.Delay(100);
             }
             var w = app.Window;
-            if (w == IntPtr.Zero) throw new TimeoutException("Die App zeigt kein Fenster.");
+            if (w == IntPtr.Zero) throw new TimeoutException("The app shows no window.");
             Place(w, fullscreen ? Screen.FromControl(form).WorkingArea : form.Bounds, fullscreen);
             app.watch.Tick += (s, e) => app.Watch();
             app.watch.Start();

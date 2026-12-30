@@ -1,4 +1,4 @@
-// Controller: übersetzt Steuerkreuz, Stick und Tasten in Tastennamen.
+// Controller: translates d-pad, stick and buttons into key names.
 
 export const PAD_BUTTONS = {
   0: 'Enter', 1: 'Back', 2: 'Options', 3: 'Options',
@@ -23,7 +23,7 @@ export function startPad(onKey) {
   const tick = () => {
     const t = performance.now();
     const now = document.hasFocus() ? read() : new Set();
-    // Nach einem Wechsel zählen erst Tasten, die neu gedrückt werden.
+    // After a switch only newly pressed buttons count.
     if (!armed) { if (now.size === 0) armed = true; return; }
     for (const k of now) {
       const h = held.get(k);

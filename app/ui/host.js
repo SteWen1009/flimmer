@@ -1,5 +1,5 @@
-// Verbindung zum Programm: WebView2 auf Windows, WebKit am Mac. Ohne Programm (Test im Browser)
-// landen Nachrichten in window.__sent, und window.__recv() spielt den Absender.
+// Connection to the host program: WebView2 on Windows, WebKit on the Mac. Without it (browser tests)
+// messages end up in window.__sent, and window.__recv() plays the sender.
 
 const wv = window.chrome && window.chrome.webview;
 const wk = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.flimmer;
@@ -20,6 +20,6 @@ function deliver(msg) { for (const fn of listeners) fn(msg); }
 if (wv) wv.addEventListener('message', (e) => deliver(e.data));
 else window.__recv = deliver;
 
-// Am Mac gehören die F-Tasten dem System, dort gelten die gewohnten Befehle.
+// On the Mac the F keys belong to the system, so the usual commands apply there.
 const MAC_KEYS = { F1: '⌘ K', F2: '⌘ S', F3: '⌘ O', F4: '⌘ W', F5: '⌘ R', F11: '⌃ ⌘ F', 'Strg + Tab': '⌃ ⇥' };
 export const keyName = (k) => (isMac && MAC_KEYS[k]) || k;

@@ -1,9 +1,9 @@
-// Kleiner Dateiserver für die Tests der Oberfläche.
+// Small file server for the interface tests.
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png' };
 
 export function serve(root) {
   const server = http.createServer(async (req, res) => {

@@ -1,11 +1,11 @@
-// Pfeiltasten für Webseiten, die selbst keine Fernseh-Bedienung haben.
-// Merkt die Seite sich eine Taste selbst (preventDefault), mischt sich
-// Flimmer nicht ein. Im Videoplayer gehören die Pfeile immer dem Player.
+// Arrow keys for websites that have no TV-style controls of their own.
+// If the page claims a key itself (preventDefault), Flimmer stays out of it.
+// Inside the video player the arrows always belong to the player.
 (() => {
   if (window.top !== window || window.__flimmerNav) return;
   window.__flimmerNav = true;
   const PLAYER = '/*PLAYER*/';
-  const post = (m) => { try { (window.webkit && window.webkit.messageHandlers ? window.webkit.messageHandlers.flimmer : window.chrome.webview).postMessage(m); } catch { /* ohne Flimmer */ } };
+  const post = (m) => { try { (window.webkit && window.webkit.messageHandlers ? window.webkit.messageHandlers.flimmer : window.chrome.webview).postMessage(m); } catch { /* without Flimmer */ } };
 
   const SELECTOR = [
     'a[href]', 'button', 'input:not([type=hidden])', 'select', 'textarea', 'summary',
@@ -36,7 +36,7 @@
     return r;
   }
 
-  // Bildschirmfüllende Ebene ganz oben, z. B. ein Dialog mit abgedunkeltem Hintergrund
+  // Topmost layer that fills the screen, e.g. a dialog with a dimmed background
   function topLayer() {
     for (const d of document.querySelectorAll('dialog[open], [aria-modal="true"]')) if (visible(d)) return d;
     let n = document.elementFromPoint(innerWidth * 0.04, innerHeight * 0.5);
@@ -48,14 +48,14 @@
     return null;
   }
 
-  // Nur wegen tabindex dabei: oft bloß Hüllen, Überschriften oder ganze Dialoge.
+  // Only here because of tabindex: often just wrappers, headings or whole dialogs.
   const PLAIN = 'a[href],button,input,select,textarea,summary,[role]:not([role=dialog]):not([role=region]):not([role=group]):not([role=presentation]):not([role=list]):not([role=main])';
   function worthwhile(n) {
     if (n.matches(PLAIN)) return true;
     return getComputedStyle(n).cursor === 'pointer' && n.querySelectorAll(SELECTOR).length <= 3;
   }
 
-  // Liegt etwas anderes darüber (Dialog, Menü)? Dann ist es nicht erreichbar.
+  // Is something else on top (dialog, menu)? Then it can't be reached.
   function reachable(n, r, top) {
     const x = (Math.max(0, r.left) + Math.min(innerWidth, r.right)) / 2;
     const y = (Math.max(0, r.top) + Math.min(innerHeight, r.bottom)) / 2;
@@ -63,7 +63,7 @@
     const hit = document.elementFromPoint(x, y);
     return !hit || hit === n || n.contains(hit) || hit.contains(n) || !!(hit.closest && hit.closest(SELECTOR) === n) || sameCard(n, hit);
   }
-  // Karten legen oft ein durchsichtiges Bild über ihren Link.
+  // Cards often put a transparent picture over their link.
   const sameCard = (n, hit) => { const p = n.parentElement; return !!p && p !== document.body && p.contains(hit) && p.getBoundingClientRect().width < innerWidth * 0.6; };
 
   function candidates() {
@@ -71,7 +71,7 @@
     for (const n of document.querySelectorAll(SELECTOR)) {
       const r = visible(n);
       if (!r || !worthwhile(n) || !reachable(n, r, top)) continue;
-      // Verschachtelte Doppelgänger: Link in fast gleich großer Hülle nur einmal
+      // Nested doubles: a link inside a wrapper of almost the same size counts once
       const p = list.length && list[list.length - 1];
       if (p && p.n.contains(n) && Math.abs(p.r.width - r.width) < 12 && Math.abs(p.r.height - r.height) < 12) {
         if (p.n !== current) list.pop(); else continue;
@@ -99,7 +99,7 @@
     return best;
   }
 
-  // Einstieg: am Hauptinhalt beginnen, nicht im Kopf der Seite.
+  // Entry point: start at the main content, not in the page header.
   function first(list) {
     const onScreen = list.filter(({ r }) => r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth);
     const main = document.querySelector('main, [role=main]');
@@ -175,7 +175,7 @@
     if (repeat && now - lastMove < 95) return;
     lastMove = now;
     const active = document.activeElement;
-    // Hat die Seite oder die Tab-Taste den Fokus bewegt, geht es von dort weiter.
+    // If the page or the Tab key moved the focus, continue from there.
     const moved = active && active !== document.body && active !== current && visible(active) && !(current && current.contains(active));
     if (moved) current = active;
     else if (current && (!current.isConnected || !visible(current))) current = null;
@@ -192,7 +192,7 @@
     post({ t: 'sound', name: 'edge' });
   }
 
-  // Wartet auf die Seite: hat sie die Taste selbst behandelt, passiert hier nichts.
+  // Waits for the page: if it handled the key itself, nothing happens here.
   addEventListener('keydown', (e) => {
     if (window.__flimmerNavOff || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
     const active = document.activeElement;

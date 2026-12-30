@@ -1,20 +1,20 @@
-// Läuft nur bei Spotify. Der Webplayer erfährt selbst, welcher Songtext zum Lied gehört und was als
-// Nächstes kommt. Flimmer liest das mit und zeigt es neben dem großen Cover. Es verändert dabei nichts:
-// Antworten werden nur kopiert, und den Songtext holt der Webplayer über seinen eigenen Knopf.
+// Runs only on Spotify. The web player itself learns which lyrics belong to a song and what comes
+// next. Flimmer reads along and shows it next to the big cover. It changes nothing:
+// answers are only copied, and the web player fetches the lyrics through its own button.
 (() => {
   if (window.top !== window || window.__flimmerSpotify || location.hostname !== 'open.spotify.com') return;
-  const post = (m) => { try { (window.webkit && window.webkit.messageHandlers ? window.webkit.messageHandlers.flimmer : window.chrome.webview).postMessage(m); } catch { /* ohne Flimmer */ } };
+  const post = (m) => { try { (window.webkit && window.webkit.messageHandlers ? window.webkit.messageHandlers.flimmer : window.chrome.webview).postMessage(m); } catch { /* without Flimmer */ } };
   const said = new Set();
   const log = (text) => { if (!said.has(text)) { said.add(text); post({ t: 'log', text }); } };
   const TRACK = /track[:/]([A-Za-z0-9]{22})/;
   const idOf = (s) => { const m = TRACK.exec(decodeURIComponent(String(s || ''))); return m ? m[1] : ''; };
 
   const songs = new Map();       // id -> { title, artist, art }
-  const texts = new Map();       // id -> { synced, by, lines } oder null, wenn es keinen gibt
-  let machine = [], cluster = [];  // Reihenfolge ab dem laufenden Lied, aus zwei Quellen
+  const texts = new Map();       // id -> { synced, by, lines } or null if there are none
+  let machine = [], cluster = [];  // Order starting at the current song, from two sources
   let newest = null;
 
-  // Mitlesen --------------------------------------------------------------------------
+  // Reading along --------------------------------------------------------------------------
 
   const WATCH = /\/color-lyrics\/|\/track-playback\/|\/connect-state\//;
   const LYRICS = /\/color-lyrics\//;
@@ -28,7 +28,7 @@
         if (r.ok) r.clone().text().then((t) => read(url, t)).catch(() => {});
         else if (LYRICS.test(url) && r.status === 404) keep(idOf(url), null);
       }, () => {});
-    } catch { /* darf Spotify nie stören */ }
+    } catch { /* must never disturb Spotify */ }
     return answer;
   };
 
@@ -38,7 +38,7 @@
       try {
         if (this.status === 404 && LYRICS.test(String(url))) return keep(idOf(url), null);
         read(String(url), this.responseType === 'json' ? JSON.stringify(this.response) : this.responseText);
-      } catch { /* andere Antwortform */ }
+      } catch { /* a different kind of answer */ }
     });
     return open.call(this, method, url, ...rest);
   };
@@ -81,7 +81,7 @@
     if (songs.size > 400) songs.delete(songs.keys().next().value);
   }
 
-  // Ablaufplan des Players: Lieder und wie es von einem zum nächsten geht
+  // The player's schedule: songs and how to get from one to the next
   function readMachine(m, ref) {
     const tracks = m.tracks || [], states = m.states;
     const uri = (i) => { const t = states[i] && tracks[states[i].track]; return t && t.metadata ? idOf(t.metadata.uri) : ''; };
@@ -113,7 +113,7 @@
     cluster = list.slice(0, 14).map((t) => idOf(t.uri));
   }
 
-  // Was läuft gerade? ---------------------------------------------------------------------
+  // What is playing? ---------------------------------------------------------------------
 
   const title = () => { const d = navigator.mediaSession && navigator.mediaSession.metadata; return String((d && d.title) || ''); };
   function currentId() {
@@ -126,7 +126,7 @@
     return '';
   }
 
-  // Warteschlange -----------------------------------------------------------------------
+  // Queue -----------------------------------------------------------------------
 
   const after = (seq, id) => { const i = seq.indexOf(id); return i >= 0 ? seq.slice(i + 1) : []; };
   function queue(id) {
@@ -136,7 +136,7 @@
     return last >= 0 ? [...a, ...b.slice(last + 1)] : a;
   }
 
-  // Fehlt der Name, nennt ihn Spotifys öffentliche Vorschau (dieselbe, die Chats für Links nutzen)
+  // If the name is missing, Spotify's public preview knows it (the one chats use for links)
   const looking = new Set();
   async function lookUp(ids) {
     for (const id of ids) {
@@ -145,7 +145,7 @@
       try {
         const r = await nativeFetch.call(window, `https://open.spotify.com/oembed?url=spotify:track:${id}`);
         if (r.ok) { const d = await r.json(), s = songs.get(id) || {}; remember(id, { title: s.title || d.title, art: s.art || picture(d.thumbnail_url) }); }
-      } catch { /* dann eben ohne */ }
+      } catch { /* then go without */ }
     }
   }
 
@@ -160,14 +160,14 @@
     if (now && s !== queueSent) { queueSent = s; post(m); }
   }
 
-  // Songtext ----------------------------------------------------------------------------
+  // Lyrics ----------------------------------------------------------------------------
 
   function readLyrics(id, text) {
     try {
       const l = JSON.parse(text).lyrics;
       const lines = (l.lines || []).map((x) => [Math.max(0, Number(x.startTimeMs) || 0), String(x.words || '').trim()]);
       keep(id, lines.length ? { synced: l.syncType === 'LINE_SYNCED' || l.syncType === 'SYLLABLE_SYNCED', by: String(l.providerDisplayName || l.provider || ''), lines } : null);
-    } catch { log('Songtext: unbekannte Antwort'); }
+    } catch { log('Lyrics: unknown answer'); }
   }
   function keep(id, text) {
     if (id) texts.set(id, text);
@@ -189,18 +189,18 @@
     if (now !== lastTitle) { lastTitle = now; since = t; }
     if (!wanted || !now || shownFor === `${id}|${now}`) return;
     if (id && texts.has(id)) return send(id, texts.get(id));
-    // Kennt die Seite die Kennung nicht, gilt der Text, der rund um den Liedwechsel kam
+    // If the page doesn't know the id, use the lyrics that arrived around the song change
     if (!id && newest && newest.text && newest.at > since - 5000) return send(id, newest.text);
     if (!isOpen()) {
       const b = button();
       if (b && !b.disabled) { if (t - since > 300 && !openedByUs) { openedByUs = true; b.click(); } }
-      else if (t - since > 3000) { if (!b) log('Songtext: Knopf nicht gefunden'); return send(id, null); }
+      else if (t - since > 3000) { if (!b) log('Lyrics: button not found'); return send(id, null); }
     }
     if (t - since > 4000) {
       const lines = [...document.querySelectorAll('[data-testid="lyrics-line"], [data-testid="fullscreen-lyric"]')].map((n) => [0, n.textContent.trim()]);
       if (lines.length) return send(id, { synced: false, by: '', lines });
     }
-    if (t - since > 9000) { if (isOpen() || !button()) log('Songtext: nichts gekommen'); return send(id, null); }
+    if (t - since > 9000) { if (isOpen() || !button()) log('Lyrics: nothing arrived'); return send(id, null); }
     return undefined;
   }
 
@@ -209,7 +209,7 @@
     wanted = on;
     shownFor = null;
     since = performance.now();
-    // Aufgeräumt verlassen: Hat Flimmer die Ansicht geöffnet, geht es zurück zur vorigen Seite
+    // Leave things tidy: if Flimmer opened the view, go back to the previous page
     if (!on && openedByUs) { const b = button(); if (b && isOpen()) b.click(); }
     openedByUs = false;
     tick();

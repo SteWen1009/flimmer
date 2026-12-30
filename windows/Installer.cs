@@ -7,8 +7,8 @@ using Microsoft.Win32;
 namespace Flimmer
 {
     /// <summary>
-    /// Flimmer installiert sich selbst: nur für diesen Benutzer, ohne Administratorrechte.
-    /// Der Ordner ist beschreibbar, deshalb kann der Updater die Datei später allein tauschen.
+    /// Flimmer installs itself: only for this user, without administrator rights.
+    /// The folder is writable, so the updater can replace the file by itself later.
     /// </summary>
     internal static class Installer
     {
@@ -24,7 +24,7 @@ namespace Flimmer
         internal static string InstalledExe => Exe;
         internal static bool IsInstalled => string.Equals(Path.GetFullPath(Application.ExecutablePath), Path.GetFullPath(Exe), StringComparison.OrdinalIgnoreCase);
 
-        /// <summary>Fragt beim ersten Start. Liefert true, wenn dieser Prozess sich beenden soll.</summary>
+        /// <summary>Asks on first start. Returns true if this process should quit.</summary>
         internal static bool Offer()
         {
             var again = File.Exists(Exe);
@@ -92,8 +92,8 @@ namespace Flimmer
             Settings.Autostart = false;
             foreach (var f in new[] { StartMenu, Desktop }) if (File.Exists(f)) File.Delete(f);
             Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, false);
-            // Die eigene EXE kann sich nicht selbst löschen, das erledigt cmd kurz nach dem Ende.
-            // Beide Ordner sind feste Pfade unter AppData\Local.
+            // The EXE can't delete itself, so cmd does it shortly after it ends.
+            // Both folders are fixed paths below AppData\Local.
             var info = new ProcessStartInfo("cmd.exe",
                 "/c ping -n 4 127.0.0.1 >nul & rmdir /s /q \"" + Dir + "\" & rmdir /s /q \"" + Program.DataDir + "\"")
             { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = Path.GetTempPath() };

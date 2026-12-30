@@ -3,4 +3,4 @@ package-lock.json
 bin/
 obj/
 out/
-probe/
+results/

@@ -1,14 +1,14 @@
-// Alle Apps, die Flimmer von Haus aus kennt.
+// All apps Flimmer knows out of the box.
 //
-//   light / deep  Farbe des eingeschalteten Bildschirms (hell und dunkel)
-//   ink           Schriftfarbe darauf
-//   music         läuft weiter, wenn man die App verlässt
-//   nav           'web'  Flimmer steuert die Seite per Pfeiltasten
-//                 'tv'   die Seite hat eine eigene Fernseh-Bedienung
-//   native        Kennung der Windows-App, die stattdessen gestartet wird
-//   search        Adresse der Suche, {q} steht für den Suchbegriff
-//                 (ohne {q} tippt Flimmer ihn auf dieser Seite ins Suchfeld)
-//   player        Adressen, auf denen die Pfeiltasten dem Videoplayer gehören
+//   light / deep  colour of the lit screen (bright and dark)
+//   ink           text colour on it
+//   music         keeps playing when you leave the app
+//   nav           'web'  Flimmer controls the page with the arrow keys
+//                 'tv'   the page has its own TV controls
+//   native        id of the Windows app that is started instead
+//   search        address of the search, {q} stands for the search term
+//                 (without {q} Flimmer types it into the search field of that page)
+//   player        addresses where the arrow keys belong to the video player
 
 export const CATEGORIES = [
   { id: 'video', name: 'Filme und Serien' },

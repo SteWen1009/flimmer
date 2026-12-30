@@ -10,14 +10,14 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const body = document.body;
 
-// Zustand --------------------------------------------------------------
+// State --------------------------------------------------------------
 
 const DEFAULTS = {
   v: 1,
   pinned: DEFAULT_PINS,
   own: [],
   last: DEFAULT_PINS[0],
-  opened: 0,               // wie oft schon etwas geöffnet wurde (für den Tasten-Hinweis)
+  opened: 0,               // how often something was opened (for the key hints)
   settings: {
     sound: true, volume: 60, youtubeView: 'web', appleTv: 'app', arrows: true, pauseMusic: true,
     zoom: 100, fullscreen: true, mini: true, lyrics: true, intro: true,
@@ -26,20 +26,20 @@ const DEFAULTS = {
 let state = structuredClone(DEFAULTS);
 let env = { version: '', screens: 1, autostart: false, fullscreen: true };
 let running = [];          // [{ id, playing, title, artist, art, pos, dur, seek }]
-let miniId = null;         // App, deren Video gerade klein weiterläuft
+let miniId = null;         // App whose video keeps playing in the mini player
 let view = 'home';
 let zone = 'row';          // row | top | player
 let index = 0;
 let topIndex = 0;
-let ctlIndex = 2;          // 0 Cover, dann die Tasten daneben
+let ctlIndex = 2;          // 0 is the cover, then the buttons next to it
 let sheet = null;
 let opening = null;
 let note = null;
 let update = null;         // { version, notes, state }
-const logos = new Map();   // id -> aufbereitetes Icon
+const logos = new Map();   // id -> prepared icon
 const ownLogo = new Set();
 
-// Icons der sichtbaren Apps beim Programm anfordern
+// Ask the host program for the icons of the visible apps
 const asked = new Set();
 function askIcons(list) {
   const fresh = list.filter((a) => a && !a.id.startsWith('+') && !asked.has(a.id));
@@ -66,7 +66,7 @@ const isRunning = (id) => running.some((r) => r.id === id);
 const MORE = { id: '+more', name: 'Alle Apps', light: '#aab4ae', deep: '#3a423e', ink: '#070908' };
 const rowApps = () => [...state.pinned.map(find), MORE];
 
-// Bausteine --------------------------------------------------------------
+// Building blocks --------------------------------------------------------------
 
 function el(tag, props = {}, ...kids) {
   const n = document.createElement(tag);
@@ -90,7 +90,7 @@ function tube(app) {
   const n = el('button', { class: 'tube', 'data-id': app.id, tabIndex: -1 },
     el('span', { class: 'n' }, app.name), el('i', { class: 'led' }));
   paint(n, app);
-  // Lange Namen etwas kleiner, damit sie auf den großen Bildschirm passen
+  // Long names a bit smaller so they fit the big screen
   n.style.setProperty('--fit', Math.min(1, 9.4 / app.name.length).toFixed(3));
   n.classList.toggle('runs', isRunning(app.id));
   putLogo(n, logos.get(app.id));
@@ -103,9 +103,9 @@ function keys(...pairs) {
   return f;
 }
 
-// Startbildschirm ---------------------------------------------------------
+// Home screen ---------------------------------------------------------
 
-// Muss zu --u in shell.css passen
+// Must match --u in shell.css
 const U = () => { const w = innerWidth / 100, h = innerHeight / 100; return Math.min(1.7778 * h, Math.max(w, Math.min(1.9 * w, 1.2 * h))); };
 
 function buildRow() {
@@ -186,7 +186,7 @@ function paintHome() {
   }
 }
 
-// Was unten links steht: das klein weiterlaufende Video, sonst die Musik.
+// What sits at the bottom left: the mini player video, otherwise the music.
 const nowPlaying = () => {
   const video = miniId && running.find((r) => r.id === miniId);
   if (video && find(miniId)) return video;
@@ -218,7 +218,7 @@ function paintPlayer() {
   sendSlot();
 }
 
-// Dem Programm sagen, wo das kleine Video liegen soll.
+// Tell the host program where to put the small video.
 let slotSent = '';
 function sendSlot() {
   requestAnimationFrame(() => {
@@ -293,7 +293,7 @@ function media(cmd) {
 
 const togglePlay = () => media('toggle');
 
-// Öffnen und Zurückkommen ----------------------------------------------------
+// Opening and coming back ----------------------------------------------------
 
 function launchInfo(app, go, fill) {
   const web = app.id === 'youtube' && (go || state.settings.youtubeView !== 'tv');
@@ -370,9 +370,9 @@ function backHome(id, message, silent) {
   if (!silent) play(message ? 'edge' : 'back');
 }
 
-// Alle Apps, Einstellungen, Neue App -------------------------------------------
+// All apps, settings, new app -------------------------------------------
 
-let spot = null;            // gewähltes Element in Listenansichten und im Seitenmenü
+let spot = null;            // selected element in list views and in the side menu
 const layer = () => (sheet ? $('#sheet') : $(`#${view}`));
 const spots = () => $$('[data-f]', layer());
 
@@ -381,7 +381,7 @@ function pick(node, quiet) {
   spots().forEach((n) => n.classList.remove('f', 'lit'));
   spot = node;
   node.classList.add(node.dataset.f === 'tube' ? 'lit' : 'f');
-  if (view !== 'search' || sheet) node.focus({ preventScroll: true });   // beim Suchen bleibt der Cursor im Textfeld
+  if (view !== 'search' || sheet) node.focus({ preventScroll: true });   // while searching the cursor stays in the text field
   const sc = node.closest('.scroll');
   if (sc) {
     const r = node.getBoundingClientRect();
@@ -533,7 +533,7 @@ function buildSettings() {
   ].filter(Boolean);
   $('#settings').replaceChildren(
     el('div', { class: 'scroll' }, el('div', { class: 'set' }, el('h1', {}, 'Einstellungen'), ...rows)),
-    el('p', { class: 'foot keys' }, `Flimmer ${env.version}`, keys(['← →', 'Ändern'], ['Esc', 'Zurück'])));
+    el('p', { class: 'foot keys' }, el('img', { class: 'brand', src: 'brand/mark.png', alt: '' }), `Flimmer ${env.version}`, keys(['← →', 'Ändern'], ['Esc', 'Zurück'])));
 }
 
 function askLogout() {
@@ -547,7 +547,9 @@ function askLogout() {
 
 function askUpdate() {
   if (!update || update.state !== 'new') return;
-  const notes = (update.notes || '').split('\n').map((l) => l.replace(/^[\s#*-]+/, '').replace(/[*`_]/g, '').trim()).filter(Boolean).slice(0, 6).join('\n');
+  // The release text is English, a hidden comment holds the German version
+  const german = /<!--\s*de\b([\s\S]*?)-->/.exec(update.notes || '');
+  const notes = (german ? german[1] : update.notes || '').split('\n').map((l) => l.replace(/^[\s#*-]+/, '').replace(/[*`_]/g, '').trim()).filter(Boolean).slice(0, 6).join('\n');
   openSheet(`Version ${update.version}`, notes, [
     ['Jetzt aktualisieren', () => {
       $$('#sheet .opt').forEach((n) => { n.hidden = true; });
@@ -614,7 +616,7 @@ function buildAdd() {
   el('p', { class: 'foot keys' }, keys(['Esc', 'Zurück'])));
 }
 
-// Suche ---------------------------------------------------------------------------
+// Search ---------------------------------------------------------------------------
 
 const plain = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
@@ -654,7 +656,7 @@ function results() {
   };
   const p = plain(q);
   const hits = all().filter((a) => plain(a.name).includes(p)).sort((a, b) => plain(a.name).indexOf(p) - plain(b.name).indexOf(p)).slice(0, 6);
-  // Zuletzt benutzter Dienst zuerst, dann der Startbildschirm, dann der Rest
+  // Last used service first, then the home screen, then the rest
   const rank = (a) => (a.id === state.searchIn ? -1 : state.pinned.includes(a.id) ? state.pinned.indexOf(a.id) : 1000);
   const where = CATALOG.filter((a) => a.search).sort((a, b) => rank(a) - rank(b));
   const apps = el('div', { class: 'grid' }, ...hits.map((a) => tile(a, (n) => openApp(a, n))));
@@ -667,12 +669,12 @@ function results() {
   pick(named ? apps.firstChild : services.firstChild, true);
 }
 
-// Läuft gerade: Cover groß -----------------------------------------------------------
+// Now playing: big cover -----------------------------------------------------------
 
 let coverUrl = null;
 let coverTurn = 0;
 let stillTimer = 0;
-let seenAt = 0;             // wann die Positionen zuletzt gemeldet wurden
+let seenAt = 0;             // when the positions were last reported
 
 function wakeNow() {
   if (view !== 'now') return;
@@ -681,7 +683,7 @@ function wakeNow() {
   stillTimer = setTimeout(() => $('#now').classList.add('still'), 4500);
 }
 
-// Die Markierung zeigt sich nur, solange man mit den Pfeilen auswählt.
+// The highlight shows only while selecting with the arrow keys.
 let markTimer = 0;
 function mark() { clearTimeout(markTimer); $('#now').classList.add('marked'); }
 function unmark(ms) {
@@ -742,7 +744,7 @@ function paintLine() {
 }
 setInterval(() => { if (view === 'now') paintLine(); }, 500);
 
-// Seitenmenü ----------------------------------------------------------------
+// Side menu ----------------------------------------------------------------
 
 function openSheet(title, text, items) {
   sheet = { back: spot };
@@ -804,16 +806,16 @@ function options(app) {
   ]);
 }
 
-// Songtext und nächstes Lied ---------------------------------------------------------
+// Lyrics and next song ---------------------------------------------------------
 
-const TEXTED = 'spotify';     // nur Spotify nennt Text und Warteschlange
+const TEXTED = 'spotify';     // only Spotify provides lyrics and queue
 let words = null;             // { title, synced, by, lines: [[ms, text]] }
 let queue = { title: '', items: [] };
 let lyricsAsked = false;
 let lineAt = -2;
 let lineTimer = 0;
 
-/** Der Text wird nur geholt, solange das große Cover offen und der Songtext eingeschaltet ist. */
+/** Lyrics are fetched only while the big cover is open and lyrics are switched on. */
 function askLyrics() {
   const now = nowPlaying();
   const on = view === 'now' && !opening && state.settings.lyrics && !!now && now.id === TEXTED;
@@ -844,7 +846,7 @@ function paintWords() {
   const now = nowPlaying(), box = $('#now'), b = $('#words');
   askLyrics();
   const mine = !!now && now.id === TEXTED, on = mine && state.settings.lyrics && hasWords(now);
-  // Ohne Songtext zu diesem Lied gibt es auch nichts zum Umschalten
+  // No lyrics for this song means there is nothing to switch
   b.hidden = !mine || (state.settings.lyrics && !on);
   b.title = b.ariaLabel = `Songtext ${state.settings.lyrics ? 'ausblenden' : 'einblenden'} (T)`;
   const key = on ? words : null;
@@ -853,7 +855,7 @@ function paintWords() {
   wordsShown = key;
   textOn = on;
   const change = () => {
-    if (textOn !== on) return;      // inzwischen schon wieder anders
+    if (textOn !== on) return;      // changed again in the meantime
     box.classList.toggle('text', on);
     box.classList.toggle('free', on && !words.synced);
     if (on) {
@@ -864,10 +866,10 @@ function paintWords() {
     paintLyrics();
     placeNowLight();
   };
-  // Cover und Titel gleiten an ihren neuen Platz, statt zu springen
+  // Cover and title glide to their new place instead of jumping
   if (switching && !calm && document.startViewTransition && box.dataset.open) {
     const t = document.startViewTransition(change);
-    for (const p of [t.ready, t.finished, t.updateCallbackDone]) p.catch(() => {});      // abgelöst von der nächsten
+    for (const p of [t.ready, t.finished, t.updateCallbackDone]) p.catch(() => {});      // replaced by the next one
   } else change();
   return undefined;
 }
@@ -916,22 +918,23 @@ function paintNext() {
   $('ol', box).replaceChildren(...items.slice(1).reverse().map((s) => el('li', {}, pic(el('i'), s), el('span', {}, el('b', {}, s.title), s.artist ? el('small', {}, s.artist) : null))));
 }
 
-// Startanimation ----------------------------------------------------------------------
-// Ein Strich, eine Röhre, das Licht geht an, und die Röhre wird zur ausgewählten Kachel.
+// Startup animation ----------------------------------------------------------------------
+// The mark flickers on like a lamp, its spark flares up, the name appears, then the room opens.
 
 let introEnd = null;
 function intro() {
-  const box = $('#intro'), t = $('.tube', box), glow = $('.glow', box), name = $('.n', box);
+  const box = $('#intro');
   if (calm) return;
   box.hidden = false;
   body.classList.add('intro');
   play('intro');
-  const runs = [];
-  const go = (n, frames, options) => { const a = n.animate(frames, { fill: 'both', ...options }); runs.push(a); return a; };
+  const go = (sel, frames, options) => $(sel, box).animate(frames, { fill: 'both', ...options });
   const snap = 'cubic-bezier(.2,.85,.2,1)';
-  go(t, [{ transform: 'scale(0, .012)', filter: 'brightness(2.4)' }, { transform: 'scale(1, .012)', filter: 'brightness(2.4)', offset: 0.45 }, { transform: 'scale(1, 1)', filter: 'brightness(1)' }], { duration: 620, delay: 160, easing: snap });
-  go(name, [{ opacity: 0, fontStretch: '60%' }, { opacity: 1, fontStretch: '118%' }], { duration: 900, delay: 520, easing: snap });
-  go(glow, [{ opacity: 0 }, { opacity: 0.35, offset: 0.12 }, { opacity: 0.12, offset: 0.2 }, { opacity: 0.6, offset: 0.4 }, { opacity: 0.5 }], { duration: 1500, delay: 420 });
+  go('.mark img', [{ opacity: 0 }, { opacity: 0.55, offset: 0.14 }, { opacity: 0.12, offset: 0.24 }, { opacity: 0.8, offset: 0.4 }, { opacity: 0.5, offset: 0.52 }, { opacity: 1 }], { duration: 620, delay: 140 });
+  go('.mark', [{ transform: 'scale(.93)' }, { transform: 'none' }], { duration: 1500, delay: 140, easing: snap });
+  go('.mark i', [{ opacity: 0, transform: 'scale(.2)' }, { opacity: 1, transform: 'scale(1)', offset: 0.35 }, { opacity: 0, transform: 'scale(1.25)' }], { duration: 1000, delay: 620, easing: 'ease-out' });
+  go('.glow', [{ opacity: 0 }, { opacity: 0.35, offset: 0.12 }, { opacity: 0.12, offset: 0.2 }, { opacity: 0.75, offset: 0.45 }, { opacity: 0.55 }], { duration: 1500, delay: 160 });
+  go('.word', [{ opacity: 0, transform: 'translateY(35%)' }, { opacity: 1, transform: 'none' }], { duration: 700, delay: 760, easing: snap });
 
   const finish = (skip) => {
     if (!introEnd) return;
@@ -939,19 +942,17 @@ function intro() {
     clearTimeout(timer);
     if (skip) hush();
     body.classList.remove('intro');
-    const target = $('#row .tube.big') || $('#row .tube'), a = t.getBoundingClientRect(), b = target.getBoundingClientRect();
-    const ms = skip ? 160 : 520;
-    if (!skip) t.animate([{ transform: 'none' }, { transform: `translate(${b.left + b.width / 2 - a.left - a.width / 2}px, ${b.top + b.height / 2 - a.top - a.height / 2}px) scale(${b.width / a.width}, ${b.height / a.height})` }], { duration: ms, easing: 'cubic-bezier(.3,.7,.1,1)', fill: 'forwards' });
-    box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, delay: skip ? 0 : 200, fill: 'forwards', easing: 'linear' }).onfinish = () => { box.hidden = true; box.getAnimations({ subtree: true }).forEach((x) => x.cancel()); runs.forEach((x) => x.cancel()); };
+    box.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: skip ? 'none' : 'scale(1.06)' }], { duration: skip ? 160 : 480, fill: 'forwards', easing: 'ease-in' })
+      .onfinish = () => { box.hidden = true; box.getAnimations({ subtree: true }).forEach((x) => x.cancel()); };
   };
   introEnd = finish;
-  const timer = setTimeout(() => finish(false), 1980);
+  const timer = setTimeout(() => finish(false), 2100);
 }
 for (const t of ['keydown', 'mousedown', 'wheel']) {
   addEventListener(t, (e) => { if (introEnd) { e.stopImmediatePropagation(); if (t !== 'wheel') e.preventDefault(); introEnd(true); } }, { capture: true, passive: t === 'wheel' });
 }
 
-// Eingaben ------------------------------------------------------------------
+// Input ------------------------------------------------------------------
 
 function goBack() {
   if (opening) { const id = opening; send({ t: 'cancelOpen' }); return backHome(id); }
@@ -1011,7 +1012,7 @@ addEventListener('keydown', (e) => {
     if (k === 'Backspace') k = 'Back';
     if (k === 'F3' || k === 'ContextMenu') k = 'Options';
     if (view === 'now' && !sheet && !opening && (k === 't' || k === 'T')) k = 'Words';
-    // Einfach lostippen: Jeder Buchstabe startet die Suche
+    // Just start typing: every letter starts the search
     if (k.length === 1 && /[\p{L}\p{N}]/u.test(k) && !sheet && !opening && ['home', 'apps', 'now', 'search'].includes(view)) {
       e.preventDefault();
       if (view === 'search') { const f = $('#search input'); f.focus(); f.value += k; return f.dispatchEvent(new Event('input')); }
@@ -1023,24 +1024,24 @@ addEventListener('keydown', (e) => {
 }, true);
 
 $$('#top button').forEach((n) => { n.tabIndex = -1; n.addEventListener('click', () => { goZone('top', topButtons().indexOf(n), true); activate(); }); });
-// Mit der Maus gedrückt bleibt nichts markiert, markiert wird nur beim Steuern mit den Pfeiltasten.
+// Pressed with the mouse nothing stays highlighted, that only happens with the arrow keys.
 $$('#player button').forEach((n) => { n.tabIndex = -1; n.addEventListener('click', () => { if (zone === 'player') goZone('row', index, true); media(n.dataset.media); }); });
 $$('#now button[data-media]').forEach((n) => {
   n.tabIndex = -1;
   n.addEventListener('click', (e) => {
     if (n.dataset.f) pick(n, true);
-    if (e.detail) unmark(0);      // echter Mausklick, bei Enter ist detail 0
+    if (e.detail) unmark(0);      // a real mouse click, with Enter detail is 0
     media(n.dataset.media);
   });
 });
-// Klick aufs Cover oder daneben schließt die Ansicht. Die Lücken zwischen den Knöpfen zählen nicht,
-// sonst wäre knapp daneben gleich ganz zu.
+// A click on the cover or beside it closes the view. The gaps between the buttons don't count,
+// otherwise a near miss would close everything.
 $('#now').addEventListener('click', (e) => { if (!e.target.closest('button, .ctl, #next')) goBack(); });
 $('#words').tabIndex = $('#next button').tabIndex = -1;
 $('#words').addEventListener('click', () => toggleWords());
 $('#scrim').addEventListener('click', () => closeSheet());
 addEventListener('contextmenu', (e) => e.preventDefault());
-// Maus: Rad blättert, Zurück-Taste geht zurück, Zeiger verschwindet von selbst.
+// Mouse: the wheel scrolls, the back button goes back, the pointer hides by itself.
 const wheelPace = throttle(140);
 addEventListener('wheel', (e) => {
   if (view !== 'home' || sheet || opening || !wheelPace(true)) return;
@@ -1065,7 +1066,7 @@ startPad((k, repeat) => {
   key(k, repeat);
 });
 
-// Uhr und Rauschen --------------------------------------------------------------
+// Clock and grain --------------------------------------------------------------
 
 function tick() {
   $('#clock').textContent = $('#now time').textContent = new Intl.DateTimeFormat('de-AT', { hour: '2-digit', minute: '2-digit' }).format(new Date());
@@ -1074,7 +1075,7 @@ function tick() {
 tick();
 
 (function grain() {
-  // Feines Korn, damit die dunklen Lichtverläufe keine Streifen bilden.
+  // Fine grain so the dark gradients don't show bands.
   const c = $('#grain');
   c.width = innerWidth; c.height = innerHeight;
   const g = c.getContext('2d');
@@ -1086,7 +1087,7 @@ tick();
   g.putImageData(img, 0, 0);
 })();
 
-// Nachrichten vom Programm ---------------------------------------------------------
+// Messages from the host program ---------------------------------------------------------
 
 onMessage((m) => {
   if (m.t === 'init') {

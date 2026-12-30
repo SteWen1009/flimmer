@@ -1,19 +1,19 @@
 import Cocoa
 import WebKit
 
-/// Ein Feld im Fenster. `z` bestimmt, was über wem liegt.
+/// A pane in the window. `z` decides what is on top.
 final class PaneView: NSView {
     var z = 0
     override var isFlipped: Bool { true }
 }
 
-/// Ein Browserfeld ohne jede Browser-Oberfläche.
+/// A browser pane without any browser interface.
 @MainActor class WebPane: NSObject, WKNavigationDelegate, WKUIDelegate {
     let box = PaneView()
     private(set) var web: WKWebView!
     private(set) var closed = false
 
-    /// Websites sehen Flimmer als Safari, sonst sperren manche Dienste die Wiedergabe.
+    /// Websites see Flimmer as Safari, otherwise some services block playback.
     static let agent: String = {
         let safari = Bundle(url: URL(fileURLWithPath: "/Applications/Safari.app"))?.infoDictionary?["CFBundleShortVersionString"] as? String
         return "Version/\(safari ?? "18.5") Safari/605.1.15"
@@ -21,12 +21,12 @@ final class PaneView: NSView {
 
     static func configuration() -> WKWebViewConfiguration {
         let c = WKWebViewConfiguration()
-        c.websiteDataStore = .default()               // Anmeldungen bleiben erhalten
+        c.websiteDataStore = .default()               // sign-ins are kept
         c.mediaTypesRequiringUserActionForPlayback = []
         c.applicationNameForUserAgent = agent
         c.preferences.isElementFullscreenEnabled = true
         c.preferences.javaScriptCanOpenWindowsAutomatically = true
-        if #available(macOS 14.0, *) { c.preferences.inactiveSchedulingPolicy = .none }   // Musik darf im Hintergrund nicht einschlafen
+        if #available(macOS 14.0, *) { c.preferences.inactiveSchedulingPolicy = .none }   // music must not fall asleep in the background
         return c
     }
 
@@ -59,7 +59,7 @@ final class PaneView: NSView {
 
     func run(_ js: String) { if !closed { web?.evaluateJavaScript(js, completionHandler: nil) } }
 
-    /// Führt ein Skript mit Rückgabewert aus, auch wenn es ein Versprechen liefert.
+    /// Runs a script and returns its value, even if it is a promise.
     func ask(_ js: String, timeout: Double = 5) async -> Any? {
         guard !closed, let web else { return nil }
         return await withCheckedContinuation { (done: CheckedContinuation<Any?, Never>) in
@@ -68,7 +68,7 @@ final class PaneView: NSView {
             web.callAsyncJavaScript("return await (\(js))", arguments: [:], in: nil, in: .page) { r in
                 switch r {
                 case .success(let v): finish(v)
-                case .failure(let e): finish(nil); Log.write("Skript: \(e.localizedDescription) \((e as NSError).userInfo["WKJavaScriptExceptionMessage"] ?? "")")
+                case .failure(let e): finish(nil); Log.write("Script: \(e.localizedDescription) \((e as NSError).userInfo["WKJavaScriptExceptionMessage"] ?? "")")
                 }
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { finish(nil) }
@@ -90,7 +90,7 @@ final class PaneView: NSView {
         web = nil
     }
 
-    // Navigation. Steht hier vollständig, weil Swift freiwillige Methoden sonst nur in dieser Klasse findet.
+    // Navigation. Listed here in full because Swift finds optional methods only in this class.
     static func isWeb(_ u: URL?) -> Bool { ["https", "http", "about", "blob", "data"].contains(u?.scheme?.lowercased() ?? "") }
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -106,7 +106,7 @@ final class PaneView: NSView {
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? { nil }
     func webViewDidClose(_ webView: WKWebView) {}
 
-    // Meldungsfenster der Seiten
+    // Message boxes of the pages
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
         let a = NSAlert(); a.messageText = frame.request.url?.host ?? "Flimmer"; a.informativeText = message; a.runModal(); completionHandler()
     }
@@ -115,10 +115,10 @@ final class PaneView: NSView {
         a.addButton(withTitle: "OK"); a.addButton(withTitle: "Abbrechen")
         completionHandler(a.runModal() == .alertFirstButtonReturn)
     }
-    // Kamera und Mikrofon braucht eine Fernseh-App nicht
+    // A TV app needs neither camera nor microphone
     func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) { decisionHandler(.deny) }
 
-    /// Der Browser hält seinen Empfänger fest, darum steht nur ein kleiner Vermittler dazwischen.
+    /// The browser holds on to its receiver, so there is only a small go-between here.
     private final class Messages: NSObject, WKScriptMessageHandler {
         weak var pane: WebPane?
         init(_ p: WebPane) { pane = p }
@@ -129,7 +129,7 @@ final class PaneView: NSView {
     }
 }
 
-/// Startbildschirm und Schnellmenü: zeigen nur die mitgelieferten Seiten, nie etwas aus dem Netz.
+/// Home screen and quick menu: show only the bundled pages, never anything from the web.
 @MainActor final class ShellPane: WebPane, WKURLSchemeHandler {
     var onMessage: ((Obj) -> Void)?
 
@@ -146,7 +146,7 @@ final class PaneView: NSView {
     override func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         decisionHandler(navigationAction.request.url?.scheme == "flimmer" ? .allow : .cancel)
     }
-    override func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { Log.write("Oberfläche neu geladen"); webView.reload() }
+    override func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { Log.write("Interface reloaded"); webView.reload() }
 
     func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
         let url = task.request.url!
@@ -157,7 +157,7 @@ final class PaneView: NSView {
             type = data.flatMap(Icons.mime) ?? type
         } else if !path.contains("..") {
             data = try? Data(contentsOf: Paths.resources.appendingPathComponent("ui/" + path))
-            type = ["html": "text/html; charset=utf-8", "css": "text/css; charset=utf-8", "js": "text/javascript; charset=utf-8", "woff2": "font/woff2"][(path as NSString).pathExtension] ?? type
+            type = ["html": "text/html; charset=utf-8", "css": "text/css; charset=utf-8", "js": "text/javascript; charset=utf-8", "woff2": "font/woff2", "png": "image/png"][(path as NSString).pathExtension] ?? type
         }
         let head = [
             "Content-Type": type, "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*",
